@@ -1,5 +1,4 @@
 # %% -------------------------------------------------------------------------------
-
 import os
 import sys
 
@@ -11,8 +10,6 @@ import Lloyd_DHM_PhaseRecROI_AUTO_COMP as autoComp
 import modules.readResults as readR
 import modules.pda_metric as metricP
 import modules.quantMethods as qm
-import modules.roi as roiOps
-import numpy as np
 import re
 from collections import defaultdict
 from modules.reconstructionState import ReconstructionParams
@@ -28,7 +25,7 @@ lambdas = ["1e-1", "1e-2", "1e-3", "1e-4", "1e-5"]
 fibersA = ["FiberA_1", "FiberA_1_lowerpart", "FiberA_2", "FiberA_3", "FiberA_4"]
 fibersB = ["FiberB_0", "FiberB_1", "FiberB_2", "FiberB_3", "FiberB_4"]
 cannabis = ["cannabis_1g", "cannabis_2g", "cannabis_3g"]
-CF_UB_Novembro = ["FiberB001", "FiberB002", "FiberB003", "FiberB004", "FiberB005", "FiberB006", "FiberB007", "FiberB008", "FiberB009", "FiberB0010"]
+CF_UB = ["FiberB001", "FiberB002", "FiberB003", "FiberB004", "FiberB005", "FiberB006", "FiberB007", "FiberB008", "FiberB009", "FiberB0010"]
 CMF = ["FiberA001", "FiberA002", "FiberA003", "FiberA004", "FiberA005", "FiberA006", "FiberA007", "FiberA008", "FiberA009", "FiberA0010"]
 Eucalyptus = ["FiberE001", "FiberE002", "FiberE003", "FiberE004", "FiberE005", "FiberE006", "FiberE007", "FiberE008", "FiberE009", "FiberE010", "FiberE011", "FiberE012", "FiberE013", "FiberE014", "FiberE015"]
 Pinus = ["FiberD001", "FiberD002", "FiberD003", "FiberD004", "FiberD005", "FiberD006", "FiberD007", "FiberD008", "FiberD009", "FiberD010", "FiberD011"]
@@ -40,7 +37,7 @@ allFibers = (
     fibersA
     + fibersB
     + cannabis
-    + CF_UB_Novembro
+    + CF_UB
     + CMF
     + Eucalyptus
     + Pinus
@@ -103,8 +100,6 @@ def get_fiber_type(name):
     prefix = re.match(r"[A-Za-z]+", name).group()
     nxt = name[len(prefix):len(prefix) + 1]
     if prefix in COMPACT_TYPE and nxt.isdigit():
-        return COMPACT_TYPE[prefix]
-    if prefix in COMPACT_TYPE:
         return COMPACT_TYPE[prefix]
     return prefix
 
@@ -306,5 +301,5 @@ arr3 = [x for x in fibersB if x not in arr2]
 #getMetricsCombined(allFibers)
 
 #roiOps.chooseStandartROI(fibersA[0])
-runReconstruction(CF_UB_Novembro)
+runReconstruction([fibersA[4]])
 

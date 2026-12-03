@@ -148,4 +148,4 @@ def load_json(path):
 
 def fiber_output_root(filenameHolo):
     prefix = re.split(r"[_.]+", filenameHolo)[0]
-    return os.path.join("reconstructions", "fiber", f"{prefix}_glicerina", filenameHolo)
+    return os.path.join(PROJECT_ROOT, "reconstructions", "fiber", f"{prefix}_glicerina", filenameHolo)

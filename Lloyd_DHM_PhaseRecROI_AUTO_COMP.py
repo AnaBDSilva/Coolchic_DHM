@@ -35,7 +35,7 @@ import numpy as np
 
 from modules.reconstructionState import ReconstructionParams, ReconstructionState
 from modules.roi import applyStandartROI
-from modules.segmentation import segment_fiber_grabcut_seeds, segment_fiber_grabcut
+from modules.segmentation import segment_fiber_grabcut_seeds, segment_fiber_grabcut, pad_for_segmentation, unpad_from_segmentation
 
 import modules.autoOrderDetection as aod
 import modules.compressionPipeline as cd
@@ -676,10 +676,9 @@ def loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True):
         the full hologram in its complex form, with the information of the order +1 only
     '''   
     base = procUtils.fiber_output_root(filenameHolo)
-    filepath = base + "/"
-    jsonPath = os.path.join(base, "hologram", "holo_order_infoOrderCenter.json")
+    jsonCenterPath = os.path.join(base, "hologram", "holo_order_infoOrderCenter.json")
     
-    info = procUtils.load_json(jsonPath)
+    info = procUtils.load_json(jsonCenterPath)
 
     cx, cy, radius = int(info["orderCenterx"]), int(info["orderCentery"]), int(info["circleRadius"])
     
@@ -691,7 +690,9 @@ def loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True):
         holo_filter = aod.pad_with_zeros(holo_filter, 2600, y_min, x_min)
 
     #nao preciso do infoROI porque nao faço propagacao, vou logo buscar o z
-    jsonPath = filepath + "reference/holo_order_infoProp_z.json"
+    jfilepath = os.path.join(base, "reference")
+    os.makedirs(jfilepath, exist_ok=True)
+    jsonPath = os.path.join(jfilepath, "holo_order_infoProp_z.json")
             
     #buscar a distância z selecionada na propagaçao do holograma original
     info = procUtils.load_json(jsonPath)
@@ -922,8 +923,7 @@ def refocusOptPlaneChooseROI(holo_filter, zextr, filenameHolo, ref_filter=None, 
         #procUtils.save_json(jsonPath, {"rmin": float(rmin), "rmax": float(rmax),
         #                            "cmin": float(cmin), "cmax": float(cmax)})
 
-        filepath = f"reconstructions/ROI/ROI_measure.json"
-        info = procUtils.load_json(filepath)
+        info = procUtils.load_json(jsonPath)
         rmin, rmax, cmin, cmax = (int(info[k]) for k in ("rmin", "rmax", "cmin", "cmax"))
                    
 
@@ -1115,58 +1115,48 @@ print("Select BACKGROUND region / Selecione região de FUNDO")
 # ------------------------------------------
 # EN: Segment fiber and background
 # PT: Segmentar fibra e fundo
-def grabcutSegmentation(phase_dif, filenameHolo, applyCoolChic, saveReference=True):
+def grabcutSegmentation(phase_dif, filenameHolo, applyCoolChic):
     '''
-    segments fiber from background using GrabCut (method 1, delegated to
-    segment_fiber_grabcut) or a seeded variant (method 2, segment_fiber_grabcut_seeds),
-    then displays the resulting fiber and background masks
- 
-    Parameters
-    ----
-    phase_dif : ndarray
-        unwrapped phase difference map to segment
-    filenameHolo : str
-        name of the fiber that the hologram belongs to
-    applyCoolChic : boolean
-        if its True it follows the cool-chic logic, specific of the compression
-        where it reuses the area selected from the original not compressed hologram
-    saveReference : boolean
-        default = True
- 
+    Reference run  -> segments the fiber interactively and saves the final mask.
+    Cool-Chic run  -> reloads that exact mask, so every lambda uses the same
+                      fiber/background pixels.
+
     Returns
     ----
-    mask_bg : ndarray
-        background mask (complement of the fiber mask)
+    mask_bg : ndarray  (1 = background, 0 = fiber)
     '''
-    
-    segm_method = 2
+    ref_dir = os.path.join(procUtils.fiber_output_root(filenameHolo), "reference")
+    os.makedirs(ref_dir, exist_ok=True)
+    mask_path = os.path.join(ref_dir, "mask_fiber.npy")
 
-    print("Select BACKGROUND region / Selecione região de FUNDO")
+    if applyCoolChic:
+        if not os.path.exists(mask_path):
+            raise FileNotFoundError(f"{mask_path} not found. Run the reference step first!")
+        mask_fiber = np.load(mask_path)
+        if mask_fiber.shape != phase_dif.shape:
+            raise ValueError(f"Saved mask {mask_fiber.shape} != phase {phase_dif.shape}. "
+                             "The ROI changed since the reference run; redo the reference.")
+    else:
+        # pre processing, adding padding to the iamge and help segment fiber that go from one side to the other of the screen
+        # phase_dif = pad_for_segmentation(phase_dif)
 
-    match segm_method:
-        case 1:
-            mask_fiber = segment_fiber_grabcut(phase_dif, filenameHolo, applyCoolChic, saveReference)
-        case 2:
-            mask_fiber = segment_fiber_grabcut_seeds(phase_dif, 0.3)
+        segm_method = 1
+        if segm_method == 1:
+            mask_fiber = segment_fiber_grabcut(phase_dif)
+        else:
+            mask_fiber = segment_fiber_grabcut_seeds(phase_dif)
+        np.save(mask_path, mask_fiber)
+        cv2.imwrite(os.path.join(ref_dir, "mask_fiber.png"), mask_fiber * 255)
 
-    # Background mask (complement)
-    # Máscara de fundo (complemento)
     mask_bg = 1 - mask_fiber
+    # mask_bg = unpad_from_segmentation(mask_bg, origPhaseDiff)
 
-    # Visualizar máscara
-    plt.figure(figsize=(10,4))
-
-    plt.subplot(1,2,1)
-    plt.imshow(mask_fiber, cmap='gray')
-    plt.title("Fiber mask / Máscara fibra")
-
-    plt.subplot(1,2,2)
-    plt.imshow(mask_bg, cmap='gray')
-    plt.title("Background mask / Máscara fundo")
-
+    plt.figure(figsize=(10, 4))
+    plt.subplot(1, 2, 1); plt.imshow(mask_fiber, cmap='gray'); plt.title("Fiber mask / Máscara fibra")
+    plt.subplot(1, 2, 2); plt.imshow(mask_bg, cmap='gray');    plt.title("Background mask / Máscara fundo")
     plt.tight_layout()
     plt.show()
-    
+
     return mask_bg
 
 # ------------------------------------------
@@ -1335,7 +1325,7 @@ def showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr):
 
     delta_n = np.abs(ir_glycerin - ir_celullose)
     factor_k0 = (1e6*recParams.wavelength/(2*np.pi*delta_n))
-    optThickness = -(phase_corr * factor_k0)
+    optThickness = phase_corr * factor_k0
 
     fig = plt.figure(figsize=(10, 7))
     ax = fig.add_subplot(111, projection='3d')
@@ -1433,7 +1423,7 @@ def showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, la
         folder for the given lambda_now
     '''
 
-    optThickness = -(phase_denoised * factor_k0)
+    optThickness = phase_denoised * factor_k0
 
     # Criar figura com dois subplots
     fig = plt.figure(figsize=(12, 5))
