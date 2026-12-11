@@ -5,8 +5,8 @@ import numpy as np
 @dataclass
 class ReconstructionState:
     hologram: np.ndarray
-    wavelength: float
     distance: float
+    zextr: float
     roi: Optional[tuple] = None
     mask: Optional[np.ndarray] = None
     phase: Optional[np.ndarray] = None

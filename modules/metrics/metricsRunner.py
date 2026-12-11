@@ -1,0 +1,59 @@
+import os, sys
+
+from collections import defaultdict
+
+from modules.utils.layout import (allFibers, FIBERS, TYPE_OF, COOLCHIC_DIR)
+import modules.metrics.readResults as readR
+import modules.metrics.pda_metric as metricP
+
+########################################################################################################################################################################
+## Correr as métricas para cada fibra                                                                                                                                 ##
+########################################################################################################################################################################
+
+def getMetricsHoloComplex(fiber, isCategory=False, isAll=False):
+    fiberList = fiber if isinstance(fiber, list) else [fiber]
+
+    readR.getRDGraphsReIm(fiberList)
+    readR.getRDGraphComplex(fiberList)
+
+    if isCategory:
+        categories = defaultdict(list)
+        for fib in fiberList:
+            categories[TYPE_OF[fib]].append(fib)
+
+        for cat_prefix, group_items in categories.items():
+            readR.getRDGraphComplexAll(group_items, isCategory=isCategory, isAll=False)
+
+    if isAll:
+        readR.getRDGraphComplexAll(fiberList, isCategory=False)
+
+def getMetricsPhase(fiber, isCategory=False, isAll=False):
+    fiberList = fiber if isinstance(fiber, list) else [fiber]
+
+    readR.getRDGraphPhase(fiberList, "Wrapped", ['psnr', 'ssim'], "phaseWrapped", isPhaseWrapped=True)
+    readR.getRDGraphPhase(fiberList, "Unwrapped", ['psnr', 'ssim'], "phaseUnwrapped", isPhaseWrapped=False)
+
+    if isCategory:
+        categories = defaultdict(list)
+        for fib in fiberList:
+            categories[TYPE_OF[fib]].append(fib)
+
+        for cat_prefix, group_items in categories.items():
+            readR.getRDGraphPhaseAll(group_items, "Wrapped", ['psnr'], "phaseWrapped", isAll=False, isCategory=isCategory, isPhaseWrapped=True)
+            readR.getRDGraphPhaseAll(group_items, "Wrapped", ['ssim'], "phaseWrapped", isAll=False, isCategory=isCategory, isPhaseWrapped=True)
+            readR.getRDGraphPhaseAll(group_items, "Unwrapped", ['psnr'], "phaseUnwrapped", isAll=False, isCategory=isCategory, isPhaseWrapped=False)
+            readR.getRDGraphPhaseAll(group_items, "Unwrapped", ['ssim'], "phaseUnwrapped", isAll=False, isCategory=isCategory, isPhaseWrapped=False)
+
+    if isAll:
+        readR.getRDGraphPhaseAll(allFibers, "Wrapped", ['psnr'], "phaseWrapped", isAll=isAll, isPhaseWrapped=True)
+        readR.getRDGraphPhaseAll(allFibers, "Wrapped", ['ssim'], "phaseWrapped", isAll=isAll, isPhaseWrapped=True)
+        readR.getRDGraphPhaseAll(allFibers, "Unwrapped", ['psnr'], "phaseUnwrapped", isAll=isAll, isPhaseWrapped=False)
+        readR.getRDGraphPhaseAll(allFibers, "Unwrapped", ['ssim'], "phaseUnwrapped", isAll=isAll, isPhaseWrapped=False)
+
+def getMetricsCombined(fibers):
+    for metric in ['psnr', 'ssim']:
+        df_holo, _ = readR.getAllFibersDataComplex(fibers, metric)
+        df_phase, _ = metricP.getAllFibersPhaseMetric(fibers, False, metric)
+        df_pda, _ = metricP.getAllFibersPhaseMetric(fibers, True, metric)
+
+        readR.getRDGraphCombined(df_holo, df_phase, df_pda, [metric], isAll=True)

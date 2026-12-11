@@ -1,6 +1,7 @@
-import sys, os, re
+import sys, os
 import numpy as np
 import json
+from modules.utils.layout import make_paths
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
@@ -147,5 +148,4 @@ def load_json(path):
         return json.load(f)
 
 def fiber_output_root(filenameHolo):
-    prefix = re.split(r"[_.]+", filenameHolo)[0]
-    return os.path.join(PROJECT_ROOT, "reconstructions", "fiber", f"{prefix}_glicerina", filenameHolo)
+       return make_paths(filenameHolo).root

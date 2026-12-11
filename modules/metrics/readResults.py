@@ -7,9 +7,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from skimage.metrics import structural_similarity as ssim
 import cv2
-import modules.processUtils as procUtils
+import modules.utils.processUtils as procUtils
 import re
-import modules.pda_metric as metricsP
+import modules.metrics.pda_metric as metricsP
 
 colors = ['blue', 'red', 'green', 'orange', 'purple']
 marker = ['o', 's', '>', '<', '^']

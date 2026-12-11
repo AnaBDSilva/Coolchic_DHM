@@ -1,4 +1,4 @@
-from modules.processUtils import fiber_output_root
+from modules.utils.processUtils import fiber_output_root
 import numpy as np
 import cv2, json, os
 
@@ -147,6 +147,16 @@ def select_roi(img_norm, shape, scale):
     pts_resized = ROI_SELECTORS[shape](resized)
     return (pts_resized / scale).astype(np.int32)
 
+def select_region_mask(image, shape="rect", scale=0.3):
+    """
+        Região desenhada pelo utilizador como máscara binária (1 = dentro).
+    """
+    img_norm = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    pts = select_roi(img_norm, shape, scale)
+    mask = np.zeros(img_norm.shape, np.uint8)
+    cv2.fillPoly(mask, [pts], 1)
+    return mask
+
 # ---------- GRABCUT AND PREPARATIONS ----------
 
 def roi_to_grabcut_mask(shape_hw, pts):
@@ -193,3 +203,4 @@ def segment_fiber_grabcut_seeds(image, shape="rect", scale=0.3):
     cv2.fillPoly(mask, [pts_bg], cv2.GC_BGD)
 
     return run_grabcut(img, mask)
+

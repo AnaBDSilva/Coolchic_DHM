@@ -7,12 +7,13 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import Lloyd_DHM_PhaseRecROI_AUTO_COMP as autoComp
-import modules.readResults as readR
-import modules.pda_metric as metricP
-import modules.quantMethods as qm
+import modules.metrics.readResults as readR
+import modules.metrics.pda_metric as metricP
+import modules.metrics.quantMethods as qm
 import re
+from functools import partial
 from collections import defaultdict
-from modules.reconstructionState import ReconstructionParams
+from modules.utils.recState import ReconstructionParams
 
 applyCoolChic = True
 onlyOrderPlus1 = True
@@ -141,13 +142,10 @@ def numericalReconstructionAuto(fiber, path, ref):
     #fazer o phase unwrapping
     phase_dif = autoComp.phaseUnwrapping(phase, phase_ref, filenameHolo)
 
-    mask_bg = autoComp.grabcutSegmentation(phase_dif, filenameHolo, False)
+    phase_corr = autoComp.planeCorrection(phase_dif, filenameHolo, False)
+    mask_bg    = autoComp.grabcutSegmentation(phase_corr, filenameHolo, False)
+    mask_fiber = 1 - mask_bg
 
-    a, b, c = autoComp.createAjdustedPlane(phase_dif, mask_bg)
-
-    phase_corr = autoComp.applyPlane(phase_dif, a, b, c)
-
-    mask_fiber  = 1 - mask_bg  #inverter os valores
     qm.runQuantMethods(recParams, phase_corr, mask_fiber, filenameHolo) 
 
     #optional - mostrar a diferença corrigida

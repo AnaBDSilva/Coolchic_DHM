@@ -30,16 +30,18 @@ import tkinter as tk
 from tkinter import filedialog
 from scipy.io import loadmat
 
+from functools import partial
+
 import cv2
 import numpy as np
 
-from modules.reconstructionState import ReconstructionParams, ReconstructionState
-from modules.roi import applyStandartROI
-from modules.segmentation import segment_fiber_grabcut_seeds, segment_fiber_grabcut, pad_for_segmentation, unpad_from_segmentation
-
-import modules.autoOrderDetection as aod
-import modules.compressionPipeline as cd
-import modules.processUtils as procUtils
+from modules.utils.recState import ReconstructionParams, ReconstructionState
+from modules.utils.roi import applyStandartROI
+from modules.utils.segmentation import (segment_fiber_grabcut_seeds, segment_fiber_grabcut,
+                                  select_region_mask, pad_for_segmentation, unpad_from_segmentation)
+import modules.utils.orderDetect as aod
+import modules.utils.compUtils as cd
+import modules.utils.processUtils as procUtils
 
 '''
 ============================================================
@@ -260,7 +262,7 @@ def loadHolograms(path=None, pathRef=None):
 # 1.3 - Pre-processing data to prepare a square hologram
 #       for reconstruction
 # ........................................................
-# Sample Hologram pre-processing
+
 def applyPreProcessing(recParams, imgHolo, imgHoloRef):
     '''
     takes both holograms and apply pre processing, like padding if needed, and
@@ -1115,47 +1117,80 @@ print("Select BACKGROUND region / Selecione região de FUNDO")
 # ------------------------------------------
 # EN: Segment fiber and background
 # PT: Segmentar fibra e fundo
-def grabcutSegmentation(phase_dif, filenameHolo, applyCoolChic):
-    '''
-    Reference run  -> segments the fiber interactively and saves the final mask.
-    Cool-Chic run  -> reloads that exact mask, so every lambda uses the same
-                      fiber/background pixels.
-
-    Returns
-    ----
-    mask_bg : ndarray  (1 = background, 0 = fiber)
-    '''
+def _load_or_create_mask(name, image, filenameHolo, applyCoolChic, create_fn):
+    """Referência: cria (interativo) e guarda. Cool-Chic: carrega a da referência."""
     ref_dir = os.path.join(procUtils.fiber_output_root(filenameHolo), "reference")
     os.makedirs(ref_dir, exist_ok=True)
-    mask_path = os.path.join(ref_dir, "mask_fiber.npy")
+    path = os.path.join(ref_dir, name)
 
     if applyCoolChic:
-        if not os.path.exists(mask_path):
-            raise FileNotFoundError(f"{mask_path} not found. Run the reference step first!")
-        mask_fiber = np.load(mask_path)
-        if mask_fiber.shape != phase_dif.shape:
-            raise ValueError(f"Saved mask {mask_fiber.shape} != phase {phase_dif.shape}. "
-                             "The ROI changed since the reference run; redo the reference.")
+        if not os.path.exists(path):
+            raise FileNotFoundError(f"{path} não encontrado. Corre a referência primeiro!")
+        mask = np.load(path)
+        if mask.shape != image.shape:
+            raise ValueError(f"{name}: {mask.shape} != {image.shape}. Refaz a referência.")
     else:
-        # pre processing, adding padding to the iamge and help segment fiber that go from one side to the other of the screen
-        # phase_dif = pad_for_segmentation(phase_dif)
+        mask = create_fn(image)
+        np.save(path, mask)
+    return mask
 
-        segm_method = 1
-        if segm_method == 1:
-            mask_fiber = segment_fiber_grabcut(phase_dif)
-        else:
-            mask_fiber = segment_fiber_grabcut_seeds(phase_dif)
-        np.save(mask_path, mask_fiber)
-        cv2.imwrite(os.path.join(ref_dir, "mask_fiber.png"), mask_fiber * 255)
 
-    mask_bg = 1 - mask_fiber
-    # mask_bg = unpad_from_segmentation(mask_bg, origPhaseDiff)
+def _show_plane_check(phase_dif, phase_corr, coarse_fiber):
+    """Mostra a região escolhida e se o fundo ficou plano depois da correção."""
+    bg = coarse_fiber == 0
+    lo, hi = np.percentile(phase_corr[bg], [1, 99])
 
-    plt.figure(figsize=(10, 4))
-    plt.subplot(1, 2, 1); plt.imshow(mask_fiber, cmap='gray'); plt.title("Fiber mask / Máscara fibra")
-    plt.subplot(1, 2, 2); plt.imshow(mask_bg, cmap='gray');    plt.title("Background mask / Máscara fundo")
+    fig, ax = plt.subplots(1, 3, figsize=(16, 5))
+    for a, img, title in [(ax[0], phase_dif, "Antes (phase_dif) + região da fibra"),
+                          (ax[1], phase_corr, "Depois (phase_corr) + região da fibra")]:
+        im = a.imshow(img, cmap='viridis')
+        a.contour(coarse_fiber, levels=[0.5], colors='r', linewidths=1)
+        a.set_title(title)
+        fig.colorbar(im, ax=a, shrink=0.6)
+
+    im = ax[2].imshow(np.ma.masked_where(~bg, phase_corr), cmap='viridis', vmin=lo, vmax=hi)
+    ax[2].set_title("Só o fundo corrigido (escala 1–99%)")
+    fig.colorbar(im, ax=ax[2], shrink=0.6)
     plt.tight_layout()
     plt.show()
+
+    print(f"Fundo: std antes = {phase_dif[bg].std():.4f} rad | "
+          f"std depois = {phase_corr[bg].std():.4f} rad | "
+          f"média depois = {phase_corr[bg].mean():.2e}")
+
+
+def planeCorrection(phase_dif, filenameHolo, applyCoolChic, show=None):
+    """Região grosseira da fibra -> ajusta o plano ao fundo -> subtrai o plano."""
+    coarse_fiber = _load_or_create_mask("mask_coarse.npy", phase_dif, filenameHolo,
+                                        applyCoolChic, partial(select_region_mask, shape="polygon"))
+    mask_bg = 1 - coarse_fiber
+    a, b, c = createAjdustedPlane(phase_dif, mask_bg)
+    phase_corr = applyPlane(phase_dif, a, b, c)
+
+    if show is None:
+        show = not applyCoolChic          # só visualiza na referência
+    if show:
+        _show_plane_check(phase_dif, phase_corr, coarse_fiber)
+    return phase_corr
+
+
+def grabcutSegmentation(phase_corr, filenameHolo, applyCoolChic):
+    """GrabCut sobre a fase já corrigida. Devolve mask_bg (1 = fundo)."""
+    mask_fiber = _load_or_create_mask("mask_fiber.npy", phase_corr, filenameHolo,
+                                  applyCoolChic,
+                                  partial(segment_fiber_grabcut, shape="polygon"))
+    mask_bg = 1 - mask_fiber
+
+    if not applyCoolChic:
+        fig, ax = plt.subplots(1, 2, figsize=(12, 5))
+        im = ax[0].imshow(phase_corr, cmap='viridis')
+        ax[0].contour(mask_fiber, levels=[0.5], colors='r', linewidths=1)
+        ax[0].set_title("phase_corr + contorno da máscara final")
+        fig.colorbar(im, ax=ax[0], shrink=0.6)
+        ax[1].imshow(mask_fiber, cmap='gray')
+        ax[1].set_title("Máscara da fibra")
+        plt.tight_layout()
+        plt.show()
 
     return mask_bg
 

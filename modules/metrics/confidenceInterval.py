@@ -11,9 +11,9 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 import matplotlib.pyplot as plt
-import modules.readResults as readR
-import modules.pda_metric as metricP
-import modules.processUtils as procUtils
+import modules.metrics.readResults as readR
+import modules.metrics.pda_metric as metricP
+import modules.utils.processUtils as procUtils
 import os
 
 script_dir = os.getcwd()

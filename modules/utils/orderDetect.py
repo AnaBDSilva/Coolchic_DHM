@@ -1,8 +1,6 @@
 #All operations are perfomed using numpy
 import numpy as np
 
-from scipy.io import loadmat
-
 #Ploting and visualizing results
 import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
@@ -192,8 +190,6 @@ def pad_with_zeros(small_matrix, target_size, y_start, x_start):
     large_matrix = np.fft.ifft2(np.fft.ifftshift(FT_large))
     
     return large_matrix
-
-
 
 
     

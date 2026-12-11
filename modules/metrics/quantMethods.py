@@ -4,7 +4,7 @@ from scipy import ndimage as ndi
 from scipy.stats import skew, kurtosis
 from skimage.feature import graycomatrix, graycoprops, structure_tensor
 import os
-import modules.processUtils as procUtils
+import modules.utils.processUtils as procUtils
 
 def compute_descriptors(phase, mask=None, wavelength=632.8e-9, dx=2.2e-6 / 12.8,
                         win=7, bins=64, glcm_levels=32, tensor_sigma=2.0):

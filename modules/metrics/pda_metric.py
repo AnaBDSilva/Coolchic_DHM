@@ -15,8 +15,8 @@ import glob
 import re
 import pandas as pd
 import matplotlib.pyplot as plt
-import modules.processUtils as procUtils
-import modules.readResults as readR
+import modules.utils.processUtils as procUtils
+import modules.metrics.readResults as readR
 
 from skimage.metrics import structural_similarity as ssim
 

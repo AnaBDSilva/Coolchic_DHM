@@ -1,6 +1,6 @@
 import numpy as np
 import cv2, os
-from modules.processUtils import save_json, load_json, fiber_output_root
+from modules.utils.processUtils import save_json, load_json, fiber_output_root
 
 ########################################################################################################################################################################
 ## ROI related function: choose standart and apply to a hologram                                                                                                      ##
