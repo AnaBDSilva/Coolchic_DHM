@@ -22,8 +22,6 @@ from modules.reconstruction.denoising6 import phaseDenoising, showDenoisingRes
 from modules.utils.roi import applyStandartROI
 
 
-lambdas = LAMBDAS
-BITS = 8
 ROI_KEYS = ("rmin", "rmax", "cmin", "cmax")
 ROI_STANDARD = os.path.join(ROI_DIR, "ROI_measure.json")   # standart roi size
 
@@ -84,7 +82,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     ## STEP 5  - PHASE UNWRAPPING  ##
     #################################
     ref_path = os.path.join(paths.hologram, "Order_ref_filter.npy")
-    roi_info_path = os.path.join(paths.reference, "Order_info.json")
+    roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
 
     #refocagem no plano otimo z e separação em fase e amplitude
     phase, intensity, phase_ref, ref_intensity = refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter, ref_path, roi_info_path)

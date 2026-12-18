@@ -20,7 +20,8 @@ import modules.metrics.quantMethods as qm
 from modules.utils.recState import ReconstructionParams
 from modules.reconstruction.preProcess1 import loadHolograms, applyPreProcessing
 from modules.reconstruction.orderSelect2 import autoOrderSelect, showInitialHologramState
-from modules.reconstruction.propagation4 import propagationOnZ
+from modules.reconstruction.compression3 import runCoolChic
+from modules.reconstruction.propagation4 import propagationOnZ, loadPropagationInfo
 from modules.reconstruction.unwrapping5 import refocusOptPlaneChooseROI, showIntensityPhase, phaseUnwrapping, grabcutSegmentation, planeCorrection, showCorrectedDifference, showPhaseUnwrapRes
 from modules.reconstruction.denoising6 import phaseDenoising, showDenoisingRes
 from modules.utils.roi import applyStandartROI
@@ -61,6 +62,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     #opcional - mostrar os hologramas
     showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, u1r, u1)
 
+    '''
     filepath = os.path.join(paths.hologram, "Order_")
 
     bits = 8
@@ -74,7 +76,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     cv2.imwrite(f"{filepath}_real_{bits}bits.png", holo_real)
     cv2.imwrite(f"{filepath}_imag_{bits}bits.png", holo_imag)
 
-     #salvar o min e o max
+    #salvar o min e o max
     info = {
         "minR": float(minR),
         "maxR": float(maxR),
@@ -84,6 +86,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     
     jsonPath = filepath + "_Min_Max.json"
     procUtils.save_json(jsonPath, info)
+    '''
 
     #salvar o holograma bruto so com a ordem +1 para a análise
     np.save(filepath+"holo_filter.npy", holo_filter)
@@ -162,17 +165,24 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     
     showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, paths.name, paths.graph3d)
 
-'''
+
 def numericalReconstructionAuto_CoolChic(paths, lmbda):
-    #ir buscar o holograma que correu sem compressão e comprimir, descomprimir e desnormalizar
+    #ir buscar o holograma que correu sem compressão
+    filepath = os.path.join(paths.hologram, "Order_holo_filter.npy")
+    holo_filter = np.load(filepath)
+
+    #normalizar, comprimir, descomprimir e desnormalizar
+    holo_filter, holo_real, holo_imag, info = runCoolChic(holo_filter, lmbda)
+
+    #salvar o holograma bruto so com a ordem +1 para a compressão
+    cv2.imwrite(f"{paths.hologram}/Order_real_{BITS}bits.png", holo_real)
+    cv2.imwrite(f"{paths.hologram}/Order_imag_{BITS}bits.png", holo_imag)
     
-    jsonPath = os.path.join(paths.hologram, "holo_order_infoMinMax.json")
-    info = procUtils.load_json(jsonPath)
-    
-    holo_filter = autoComp.runCoolChic(info, lmbda)
+    jsonPath = os.path.join(paths.hologram, "Order_Min_Max.json")
+    procUtils.save_json(jsonPath, info)
 
     #usar o mesmo z da referência
-    zextr, holo_filter = autoComp.loadPropagationInfo(holo_filter, fiber, True)
+    zextr, holo_filter = loadPropagationInfo(holo_filter, fiber, True)
 
     #refocagem no plano ótimo z e separação em fase e amplitude
     phase, intensity, phase_ref, ref_intensity = autoComp.refocusOptPlaneChooseROI(holo_filter, zextr, fiber, lambda_now=lmbda, applyCoolChic=True)
@@ -198,7 +208,7 @@ def numericalReconstructionAuto_CoolChic(paths, lmbda):
     phase_denoised = autoComp.phaseDenoising(phase_corr)
 
     autoComp.showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, fiber, lmbda, True)
-'''
+
 
 def runReconstruction(fiberGroup):
     for fiber in fiberGroup:

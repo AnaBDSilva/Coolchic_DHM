@@ -139,7 +139,7 @@ def applyStandartROI(fiber_name):
         return None
 
     info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
-    jsonPath = os.path.join(fiber_output_root(fiber_name), "reference", "holo_order_infoROI_view.json")
+    jsonPath = os.path.join(fiber_output_root(fiber_name), "reference", "Order_ROI_Location.json")
     save_json(jsonPath, info)
 
     return rmin, rmax, cmin, cmax
