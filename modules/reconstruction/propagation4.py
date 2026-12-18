@@ -118,7 +118,6 @@ def propagationOnZ(recParams, holo_filter, roi=None):
 
     # Inicialização
     output = numProp.angular_spectrum(holo_filter, 0, recParams.wavelength, recParams.dx, recParams.dx)
-    intensitySave = utils.intensity(output, False)
 
     if roi is not None:
         rmin, rmax, cmin, cmax = roi
@@ -221,4 +220,4 @@ def propagationOnZ(recParams, holo_filter, roi=None):
     print(f"Zfimg = {zextr:.6f} mm")
     print(f"Zfobj = {zobjt_extr*1000:6f} \u00B5m")
 
-    return zextr, intensitySave
+    return zextr

@@ -9,6 +9,13 @@ except NameError:
 if _here not in sys.path:
     sys.path.insert(0, _here)
 
+
+import importlib
+from pyDHM import utils
+importlib.reload(utils)
+from pyDHM import numProp
+importlib.reload(numProp)
+
 import modules.utils.processUtils as procUtils
 import modules.metrics.quantMethods as qm
 
@@ -19,8 +26,8 @@ from modules.reconstruction.orderSelect2 import autoOrderSelect, showInitialHolo
 from modules.reconstruction.propagation4 import propagationOnZ
 from modules.reconstruction.unwrapping5 import refocusOptPlaneChooseROI, showIntensityPhase, phaseUnwrapping, grabcutSegmentation, planeCorrection, showCorrectedDifference, showPhaseUnwrapRes
 from modules.reconstruction.denoising6 import phaseDenoising, showDenoisingRes
-from modules.utils.roi import applyStandartROI
-
+from modules.utils.roi import applyStandartROI, select_roi_opencv
+from modules.utils.processUtils import save_json, load_json, fiber_output_root
 
 ROI_KEYS = ("rmin", "rmax", "cmin", "cmax")
 ROI_STANDARD = os.path.join(ROI_DIR, "ROI_measure.json")   # standart roi size
@@ -32,6 +39,7 @@ recParams = ReconstructionParams(
     nout=2600
 )
 
+useStandartROI = False
 
 def numericalReconstructionAuto(holo_path, ref_path, paths):
 
@@ -65,9 +73,26 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     #################################
     ## STEP 4  - PROPAGATION ON Z  ##
     #################################
-    roi = applyStandartROI(paths.name)
+
+    # Inicialização
+    output = numProp.angular_spectrum(holo_filter, 0, recParams.wavelength, recParams.dx, recParams.dx)
+    intensitySave = utils.intensity(output, False)
+
+    # decide se é para utilizar standart para a propagação ou selecionar um de novo
+    if useStandartROI:
+        #pode se mandar só a intensidade ou o caminho para a intesidade
+        roi = applyStandartROI(intensity=intensitySave)
+
+        #salvar os dados da localização do ROI standart nesta fibra
+        rmin, rmax, cmin, cmax = roi
+        info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
+        jsonPath = os.path.join(fiber_output_root(paths.name), "reference", "Order_ROI_Location.json")
+        save_json(jsonPath, info)
+    else:
+        roi = select_roi_opencv(intensitySave)
+
     #realizar a propagação em varios planos z para encontrar o melhor
-    zextr, intensity = propagationOnZ(recParams, holo_filter, roi)
+    zextr = propagationOnZ(recParams, holo_filter, roi)
 
     # salvar o plano z otimo da propagaçao
     # salvar as intensidades de cada holograma para poder selecionar mais tarde para retirar o ROI standart 
@@ -75,7 +100,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     filepathROI = os.path.join(ROI_DIR, "intensity", f"{paths.name}_intensity.npy")
     os.makedirs(os.path.dirname(filepathROI), exist_ok=True)
     procUtils.save_json(filepath, {"zextr": float(zextr)})
-    np.save(filepathROI, intensity)
+    np.save(filepathROI, intensitySave)
 
 
     #################################
@@ -146,4 +171,4 @@ fibersB = FIBERS["FiberB"]
 
 check_inputs()
 
-runReconstruction([fibersA[4]])
+runReconstruction([fibersA[3]])

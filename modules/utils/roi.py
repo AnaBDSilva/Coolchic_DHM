@@ -1,5 +1,5 @@
 import numpy as np
-import cv2, os
+import cv2
 from modules.utils.processUtils import save_json, load_json, fiber_output_root
 
 ########################################################################################################################################################################
@@ -125,8 +125,12 @@ def chooseStandartROI(fiber_name):
     filepath = f"reconstructions/ROI/ROI_measure.json"
     save_json(filepath, info)
 
-def applyStandartROI(fiber_name):
-    intensity = np.load(f"reconstructions/ROI/intensity/{fiber_name}_intensity.npy")
+def applyStandartROI(intensity=None, intensity_path=None):
+    if intensity_path is not None:
+        intensity = np.load(intensity_path)
+
+    if intensity is None and intensity_path is None:
+        print("No intensity or intensity path inserted.")
 
     try:
         initial_coords = load_roi()                    
@@ -137,10 +141,6 @@ def applyStandartROI(fiber_name):
     if rmin is None:
         print("Seleção de ROI cancelada.")
         return None
-
-    info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
-    jsonPath = os.path.join(fiber_output_root(fiber_name), "reference", "Order_ROI_Location.json")
-    save_json(jsonPath, info)
 
     return rmin, rmax, cmin, cmax
 

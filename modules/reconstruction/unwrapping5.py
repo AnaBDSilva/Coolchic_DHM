@@ -15,7 +15,7 @@ import numpy as np
 from modules.utils.segmentation import (segment_fiber_grabcut_seeds, segment_fiber_grabcut,
                                   select_region_mask, pad_for_segmentation, unpad_from_segmentation)
 import modules.utils.processUtils as procUtils
-from modules.utils.roi import select_roi_opencv
+from modules.utils.roi import select_roi_opencv, applyStandartROI
 
 '''
 ============================================================
@@ -63,7 +63,7 @@ showPhaseUnwrapRes(xxc, yyc, phase_corr)
 #%% **************************************************
 # STEP 5 - Phase Unwrapping and Background Correction
 # ****************************************************
-def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref_path=None, roi_info_path=None):
+def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref_path=None, roi_info_path=None, roiStandart=True):
     '''
     refocuses the hologram (and its reference) to the optimal z plane found
     in Step 4, lets the user choose a ROI (or reuses a previously saved one
@@ -110,9 +110,13 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
 
     if roi_info_path is None:
         intensity_view = utils.intensity(output, False)
-        #usar a função de roi fixe
-        rmin, rmax, cmin, cmax = select_roi_opencv(intensity_view, 0.3)
-        print()
+
+        if roiStandart:
+            rmin, rmax, cmin, cmax = applyStandartROI(intensity=intensity_view)
+        else:
+            #usar a função de roi fixe
+            rmin, rmax, cmin, cmax = select_roi_opencv(intensity_view)
+        
     else:
         info = procUtils.load_json(roi_info_path)
         rmin, rmax, cmin, cmax = (int(info[k]) for k in ("rmin", "rmax", "cmin", "cmax"))
