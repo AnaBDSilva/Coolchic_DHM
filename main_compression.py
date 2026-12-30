@@ -9,6 +9,7 @@ if _here not in sys.path:
 
 import cv2
 import numpy as np
+from pyDHM import numProp, utils
 
 from modules.utils.layout import (make_paths, input_paths, check_inputs, allFibers, FIBERS, TYPE_OF, LAMBDAS, ROI_DIR, COOLCHIC_DIR)
 
@@ -24,7 +25,7 @@ from modules.reconstruction.compression3 import runCoolChic
 from modules.reconstruction.propagation4 import propagationOnZ, loadPropagationInfo
 from modules.reconstruction.unwrapping5 import refocusOptPlaneChooseROI, showIntensityPhase, phaseUnwrapping, grabcutSegmentation, planeCorrection, showCorrectedDifference, showPhaseUnwrapRes
 from modules.reconstruction.denoising6 import phaseDenoising, showDenoisingRes
-from modules.utils.roi import applyStandartROI
+from modules.utils.roi import select_roi_opencv
 
 
 lambdas = LAMBDAS
@@ -56,8 +57,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     filepath = os.path.join(paths.hologram, "Order_ref_filter.npy")
     np.save(filepath, ref_filter)
 
-    jsonPath = filepath = os.path.join(paths.hologram, "Order_info.json")
-    procUtils.save_json(jsonPath, infoOrder1)
+    procUtils.save_json(os.path.join(paths.hologram, "Order_info.json"), infoOrder1)
 
     #opcional - mostrar os hologramas
     showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, u1r, u1)
@@ -89,13 +89,15 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     '''
 
     #salvar o holograma bruto so com a ordem +1 para a análise
-    np.save(filepath+"holo_filter.npy", holo_filter)
+    np.save(os.path.join(paths.hologram, "Order_holo_filter.npy"), holo_filter)
 
     #se for so a ordem sozinha, fazer padding
     if onlyOrderPlus1:
         holo_filter = aod.pad_with_zeros(holo_filter, 2600, y_min, x_min)
 
-    roi = applyStandartROI(paths.name)
+    output0 = numProp.angular_spectrum(holo_filter, 0, recParams.wavelength, recParams.dx, recParams.dx)
+    intensity0 = utils.intensity(output0, False)
+    roi = select_roi_opencv(intensity0)
 
     #realizar a propagação em varios planos z para encontrar o melhor
     zextr, holo_filter, intensity = propagationOnZ(recParams, holo_filter, roi)
@@ -107,11 +109,13 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     filepathROI = os.path.join(ROI_DIR, "intensity", f"{paths.name}_intensity.npy")
     np.save(filepathROI, intensity)
 
-    ref_path = os.path.join(paths.hologram, "Order_ref_filter.npy")
-    roi_info_path = os.path.join(paths.reference, "Order_info.json")
+    roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
 
     #refocagem no plano otimo z e separação em fase e amplitude
-    phase, intensity, phase_ref, ref_intensity = refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter, ref_path, roi_info_path)
+    phase, intensity, phase_ref, ref_intensity, info = refocusOptPlaneChooseROI(
+        recParams, holo_filter, zextr, ref_filter=ref_filter
+    )
+    procUtils.save_json(roi_info_path, info)
 
     #se for para salvar os dados fazer aqui, e por para devolver da função acima
     #salvar os limites do recorte para aplicar o mesmo na compressão
@@ -172,7 +176,7 @@ def numericalReconstructionAuto_CoolChic(paths, lmbda):
     holo_filter = np.load(filepath)
 
     #normalizar, comprimir, descomprimir e desnormalizar
-    holo_filter, holo_real, holo_imag, info = runCoolChic(holo_filter, lmbda)
+    holo_filter, holo_real, holo_imag, info = runCoolChic(holo_filter, paths.name, lmbda)
 
     #salvar o holograma bruto so com a ordem +1 para a compressão
     cv2.imwrite(f"{paths.hologram}/Order_real_{BITS}bits.png", holo_real)
@@ -182,32 +186,33 @@ def numericalReconstructionAuto_CoolChic(paths, lmbda):
     procUtils.save_json(jsonPath, info)
 
     #usar o mesmo z da referência
-    zextr, holo_filter = loadPropagationInfo(holo_filter, fiber, True)
+    zextr, holo_filter = loadPropagationInfo(holo_filter, paths.name, True)
 
-    #refocagem no plano ótimo z e separação em fase e amplitude
-    phase, intensity, phase_ref, ref_intensity = autoComp.refocusOptPlaneChooseROI(holo_filter, zextr, fiber, lambda_now=lmbda, applyCoolChic=True)
+    ref_path = os.path.join(paths.hologram, "Order_ref_filter.npy")
+    ref_filter = np.load(ref_path)
+    roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
+    roi_info = procUtils.load_json(roi_info_path)
+    phase, intensity, phase_ref, ref_intensity, _ = refocusOptPlaneChooseROI(
+        recParams, holo_filter, zextr, ref_filter=ref_filter, roi_info=roi_info
+    )
 
-    #opcional - mostrar a fase e a intensidade
-    # FIX: faltava o recParams como primeiro argumento
-    xxc, yyc = autoComp.showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity)
+    phase_dir = os.path.join(paths.coolchic(lmbda), "phase")
+    os.makedirs(phase_dir, exist_ok=True)
+    np.save(os.path.join(phase_dir, "Amplitude.npy"), intensity)
+    np.save(os.path.join(phase_dir, "Phase.npy"), phase)
 
-    #fazer o phase unwrapping
-    phase_dif = autoComp.phaseUnwrapping(phase, phase_ref, fiber, lmbda, True)
+    xxc, yyc = showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity)
+    unwrp_phase_og, unwrp_phase, phase_dif = phaseUnwrapping(phase, phase_ref)
+    np.save(os.path.join(phase_dir, "Phase_Wrapped.npy"), phase)
+    np.save(os.path.join(phase_dir, "Phase_Unwrapped.npy"), unwrp_phase_og)
+    np.save(os.path.join(phase_dir, "Phase_Unwrapped_Gaussian.npy"), unwrp_phase)
+    np.save(os.path.join(phase_dir, "Phase_Unwrapped_Diff.npy"), phase_dif)
 
-    # FIX: mesma ordem da referência (plano primeiro, segmentação depois),
-    # usando as máscaras guardadas na referência
-    phase_corr = autoComp.planeCorrection(phase_dif, fiber, True)
-    mask_bg    = autoComp.grabcutSegmentation(phase_corr, fiber, True)
-
-    #opcional - mostrar a diferença corrigida
-    autoComp.showCorrectedDifference(phase_dif, phase_corr, xxc, yyc)
-
-    #opcional - mostrar o resultado final da fase
-    factor_k0, X, Y = autoComp.showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr)
-
-    phase_denoised = autoComp.phaseDenoising(phase_corr)
-
-    autoComp.showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, fiber, lmbda, True)
+    phase_corr = planeCorrection(phase_dif, paths.reference, True)
+    mask_bg = grabcutSegmentation(phase_corr, paths.reference, True)
+    phase_denoised = phaseDenoising(phase_corr)
+    factor_k0, X, Y = showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr)
+    showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, paths.name, paths.graph3d)
 
 
 def runReconstruction(fiberGroup):

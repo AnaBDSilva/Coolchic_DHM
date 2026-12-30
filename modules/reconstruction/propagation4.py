@@ -62,7 +62,7 @@ def loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True):
         the full hologram in its complex form, with the information of the order +1 only
     '''   
     base = procUtils.fiber_output_root(filenameHolo)
-    jsonCenterPath = os.path.join(base, "hologram", "holo_order_infoOrderCenter.json")
+    jsonCenterPath = os.path.join(base, "hologram", "Order_info.json")
     
     info = procUtils.load_json(jsonCenterPath)
 
@@ -78,7 +78,7 @@ def loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True):
     #nao preciso do infoROI porque nao faço propagacao, vou logo buscar o z
     jfilepath = os.path.join(base, "reference")
     os.makedirs(jfilepath, exist_ok=True)
-    jsonPath = os.path.join(jfilepath, "holo_order_infoProp_z.json")
+    jsonPath = os.path.join(jfilepath, "Order_prop_z.json")
             
     #buscar a distância z selecionada na propagaçao do holograma original
     info = procUtils.load_json(jsonPath)

@@ -16,7 +16,7 @@ runCoolChic(filenameHolo, lambda_now)
 '''
 
 
-def runCoolChic(holo_filter, lambda_now, bits=8):
+def runCoolChic(holo_filter, filenameHolo, lambda_now, bits=8):
     '''
     runs the cool-chic codec to compress the normalized hologram
     then it decompress the results from the compression, saves the max and min and denomalizes back to the full complex hologram

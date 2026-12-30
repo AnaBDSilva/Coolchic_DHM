@@ -194,9 +194,9 @@ def get_metric_fiber(fiber_name, outputFilename, isPhaseWrapped, metric='psnr'):
 
 def getAllFibersPhaseMetric(allFibers, isPhaseWrapped, metric='psnr'):
     if isPhaseWrapped:
-        outputFilename = "phaseWrapped"
+        outputFilename = "Phase_Wrapped"
     else:
-        outputFilename = "phaseUnwrapped"
+        outputFilename = "Phase_Unwrapped"
 
     dfs_list = []
 

@@ -14,7 +14,6 @@ import numpy as np
 
 from modules.utils.segmentation import (segment_fiber_grabcut_seeds, segment_fiber_grabcut,
                                   select_region_mask, pad_for_segmentation, unpad_from_segmentation)
-import modules.utils.processUtils as procUtils
 from modules.utils.roi import select_roi_opencv, applyStandartROI
 
 '''
@@ -63,7 +62,7 @@ showPhaseUnwrapRes(xxc, yyc, phase_corr)
 #%% **************************************************
 # STEP 5 - Phase Unwrapping and Background Correction
 # ****************************************************
-def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref_path=None, roi_info_path=None, roiStandart=True):
+def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref_path=None, roi_info=None, roiStandart=True):
     '''
     refocuses the hologram (and its reference) to the optimal z plane found
     in Step 4, lets the user choose a ROI (or reuses a previously saved one
@@ -108,7 +107,7 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
     ref_output = numProp.angular_spectrum(ref_filter, zextr*1.0e-3, recParams.wavelength, recParams.dx, recParams.dx)
 
 
-    if roi_info_path is None:
+    if roi_info is None:
         intensity_view = utils.intensity(output, False)
 
         if roiStandart:
@@ -116,10 +115,11 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
         else:
             #usar a função de roi fixe
             rmin, rmax, cmin, cmax = select_roi_opencv(intensity_view)
-        
+
+        info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
     else:
-        info = procUtils.load_json(roi_info_path)
-        rmin, rmax, cmin, cmax = (int(info[k]) for k in ("rmin", "rmax", "cmin", "cmax"))
+        info = dict(roi_info)
+        rmin, rmax, cmin, cmax = (int(roi_info[k]) for k in ("rmin", "rmax", "cmin", "cmax"))
     
                   
     # Extrair ROI
@@ -134,7 +134,7 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
     intensity = utils.intensity(holo_roi, False)
     ref_intensity = utils.intensity(ref_roi, False)
 
-    return phase, intensity, phase_ref, ref_intensity
+    return phase, intensity, phase_ref, ref_intensity, info
 
 def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):  
     '''

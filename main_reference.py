@@ -39,7 +39,11 @@ recParams = ReconstructionParams(
     nout=2600
 )
 
+#se True, utiliza o standart ROI para a propagação
+#se False, permite selecionar outras dimensões de ROI
 useStandartROI = False
+#se True, vai buscar o valor de zextr guardado da fibra e utilizada em vez de fazer a propaagação
+reuseZextr = False
 
 def numericalReconstructionAuto(holo_path, ref_path, paths):
 
@@ -57,68 +61,61 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     ft_holo, holo_filter, ref_filter, infoOrder1, masked = autoOrderSelect(recParams, u1, u1r)
 
     #Salvar o ref filter e as informações do centro da ordem
-    filepath = os.path.join(paths.hologram, "Order_ref_filter.npy")
-    jsonPath = os.path.join(paths.hologram, "Order_info.json")
-    np.save(filepath, ref_filter)
-    procUtils.save_json(jsonPath, infoOrder1)
+    np.save(os.path.join(paths.hologram, "Order_ref_filter.npy"), ref_filter)
+    procUtils.save_json(os.path.join(paths.hologram, "Order_info.json"), infoOrder1)
 
     #opcional - mostrar os hologramas
     showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, u1r, u1)
 
     #salvar o holograma bruto so com a ordem +1 para a análise
-    filepath = os.path.join(paths.hologram, "Order_")
-    np.save(filepath+"holo_filter.npy", holo_filter)
+    np.save(os.path.join(paths.hologram, "Order_holo_filter.npy"), holo_filter)
+
+    if not reuseZextr:
 
 
     #################################
     ## STEP 4  - PROPAGATION ON Z  ##
     #################################
+        # Inicialização
+        output = numProp.angular_spectrum(holo_filter, 0, recParams.wavelength, recParams.dx, recParams.dx)
+        intensitySave = utils.intensity(output, False)
 
-    # Inicialização
-    output = numProp.angular_spectrum(holo_filter, 0, recParams.wavelength, recParams.dx, recParams.dx)
-    intensitySave = utils.intensity(output, False)
+        # decide se é para utilizar standart para a propagação ou selecionar um de novo
+        if useStandartROI:
+            #pode se mandar só a intensidade ou o caminho para a intesidade
+            roi_prop = applyStandartROI(intensity=intensitySave)
 
-    # decide se é para utilizar standart para a propagação ou selecionar um de novo
-    if useStandartROI:
-        #pode se mandar só a intensidade ou o caminho para a intesidade
-        roi = applyStandartROI(intensity=intensitySave)
+            #salvar os dados da localização do ROI standart nesta fibra
+            rmin, rmax, cmin, cmax = roi_prop
+            info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
+            save_json(os.path.join(paths.reference, "Order_ROI_Propagation.json"), info)
+        else:
+            roi_prop = select_roi_opencv(intensitySave)
 
-        #salvar os dados da localização do ROI standart nesta fibra
-        rmin, rmax, cmin, cmax = roi
-        info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
-        jsonPath = os.path.join(fiber_output_root(paths.name), "reference", "Order_ROI_Location.json")
-        save_json(jsonPath, info)
+        #realizar a propagação em varios planos z para encontrar o melhor
+        zextr = propagationOnZ(recParams, holo_filter, roi_prop)
+
+        # salvar o plano z otimo da propagaçao
+        # salvar as intensidades de cada holograma para poder selecionar mais tarde para retirar o ROI standart 
+        procUtils.save_json(os.path.join(paths.reference, "Order_prop_z.json"), {"zextr": float(zextr)})
+        np.save(os.path.join(ROI_DIR, "intensity", f"{paths.name}_intensity.npy"), intensitySave)
+
     else:
-        roi = select_roi_opencv(intensitySave)
-
-    #realizar a propagação em varios planos z para encontrar o melhor
-    zextr = propagationOnZ(recParams, holo_filter, roi)
-
-    # salvar o plano z otimo da propagaçao
-    # salvar as intensidades de cada holograma para poder selecionar mais tarde para retirar o ROI standart 
-    filepath = os.path.join(paths.reference, "Order_prop_z.json")
-    filepathROI = os.path.join(ROI_DIR, "intensity", f"{paths.name}_intensity.npy")
-    os.makedirs(os.path.dirname(filepathROI), exist_ok=True)
-    procUtils.save_json(filepath, {"zextr": float(zextr)})
-    np.save(filepathROI, intensitySave)
+        zextr = float(load_json(os.path.join(paths.reference, "Order_prop_z.json"))["zextr"])     
 
 
     #################################
     ## STEP 5  - PHASE UNWRAPPING  ##
     #################################
-    ref_path = os.path.join(paths.hologram, "Order_ref_filter.npy")
-    roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
 
     #refocagem no plano otimo z e separação em fase e amplitude
-    phase, intensity, phase_ref, ref_intensity = refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter, ref_path, roi_info_path, False)
+    phase, intensity, phase_ref, ref_intensity, info = refocusOptPlaneChooseROI(
+        recParams, holo_filter, zextr, ref_filter=ref_filter
+    )
 
-    #se for para salvar os dados fazer aqui, e por para devolver da função acima
-    #salvar os limites do recorte para aplicar o mesmo na compressão
-    #procUtils.save_json(roi_info_path, {"rmin": float(rmin), "rmax": float(rmax), "cmin": float(cmin), "cmax": float(cmax)})
-
-    #salvar a amplitude e a fase para possivel análise
-    np.save(os.path.join(paths.hologram, "Amplitude.npy"), intensity)
-    np.save(os.path.join(paths.hologram, "Phase.npy"), phase)
+    #salvar as coordenadas do roi para utilizar o mesmo na compressão
+    roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
+    save_json(roi_info_path, info)
 
     #opcional - mostrar a fase e a intensidade
     xxc, yyc = showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity)
@@ -127,6 +124,8 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     unwrp_phase_og, unwrp_phase, phase_dif = phaseUnwrapping(phase, phase_ref)
         
     #salvar a amplitude e a fase para possivel análise
+    np.save(os.path.join(paths.hologram, "Amplitude.npy"), intensity)
+    np.save(os.path.join(paths.hologram, "Phase.npy"), phase)
     np.save(os.path.join(paths.reference, "Phase_Wrapped.npy"), phase)
     np.save(os.path.join(paths.reference, "Phase_Unwrapped.npy"), unwrp_phase_og)
     np.save(os.path.join(paths.reference, "Phase_Unwrapped_Gaussian.npy"), unwrp_phase)
