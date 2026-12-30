@@ -1,0 +1,20 @@
+{
+    "mean_OPD": -3.680113123844166e-07,
+    "std_OPD": 1.6522386848082103e-07,
+    "CV": -0.4489641022453999,
+    "IOPD": -1.6304967608401345e-16,
+    "mean_gradient": 0.16993867019929113,
+    "laplacian_variance": 19547588307360.566,
+    "surface_area_ratio": 1.0573642058645958,
+    "mean_local_variance": 1.1631297906862556e-14,
+    "entropy": 3.6213324169331624,
+    "skewness": 0.5659175787359515,
+    "kurtosis": 3.5192489340888673,
+    "glcm_contrast": 1.8388919814174631,
+    "glcm_homogeneity": 0.8259236916619762,
+    "glcm_energy": 0.20460374327531192,
+    "glcm_correlation": 0.9581468137876038,
+    "coherence": 0.6860630491857668,
+    "correlation_length": 2.234375e-06,
+    "dominant_spatial_freq": 23272.727272727272
+}

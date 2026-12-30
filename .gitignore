@@ -147,4 +147,8 @@ reconstructions/azo/
 
 *.npy
 
-!reconstructions/ROI/intensity/*.npy
+!data/DataOut/ROI/intensity/*.npy
+
+data/DataIn/**
+!data/DataIn/**/
+!data/DataIn/**/.gitkeep
