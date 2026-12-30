@@ -5,10 +5,11 @@ from dataclasses import dataclass
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 DATA_DIR        = os.path.join(PROJECT_ROOT, "data", "DataIn")
+DATA_OUT_DIR    = os.path.join(PROJECT_ROOT, "data", "DataOut")
 COOLCHIC_DIR    = os.path.join(PROJECT_ROOT, "Cool-Chic")
-FIBER_OUT_DIR   = os.path.join(PROJECT_ROOT, "reconstructions", "fiber") # main reconstruction results
+FIBER_OUT_DIR   = os.path.join(DATA_OUT_DIR, "fiber") # main reconstruction results
 RESULTS_DIR     = os.path.join(FIBER_OUT_DIR, "results") # main metrics results
-ROI_DIR         = os.path.join(PROJECT_ROOT, "reconstructions", "ROI")
+ROI_DIR         = os.path.join(DATA_OUT_DIR, "ROI")
 LAMBDAS         = ["1e-1", "1e-2", "1e-3", "1e-4", "1e-5"]
 RESULTS_SUBDIRS = ("confidence_interval", "correlation_metrics", "graphs_of_results", "numbers_of_results")
 
@@ -40,7 +41,7 @@ class FiberPaths:
 class SampleType:
     data_dir: str #where data is (ex: folder where is hologramA.mat)
     ref_file: str #which ref file to use (ex: for FiberA is FiberA_ref)
-    out_group: str #folder where resulting files go for that fiber (ex: reconstructions/fiber/)
+    out_group: str #folder where resulting files go for that fiber (ex: data/DataOut/fiber/)
 
 GLIC = os.path.join(DATA_DIR, "Fibras_glicerina")
 

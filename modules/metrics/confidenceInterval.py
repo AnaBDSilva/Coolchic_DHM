@@ -2,7 +2,7 @@
 #%%
 import sys
 
-project_root = "/home/anabs/Documents/Uni/Investigação/Coolchic_DHM"
+from modules.utils.layout import PROJECT_ROOT as project_root, RESULTS_DIR
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
@@ -19,7 +19,7 @@ import os
 script_dir = os.getcwd()
 base_root = os.path.dirname(script_dir)
 
-output_dir = os.path.join(project_root, "reconstructions", "fiber", "results", "confidence_interval")
+output_dir = os.path.join(RESULTS_DIR, "confidence_interval")
 os.makedirs(output_dir, exist_ok=True)
 
 #%%

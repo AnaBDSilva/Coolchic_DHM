@@ -110,7 +110,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
 
     #refocagem no plano otimo z e separação em fase e amplitude
-    phase, intensity, phase_ref, ref_intensity = refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter, ref_path, roi_info_path)
+    phase, intensity, phase_ref, ref_intensity = refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter, ref_path, roi_info_path, False)
 
     #se for para salvar os dados fazer aqui, e por para devolver da função acima
     #salvar os limites do recorte para aplicar o mesmo na compressão

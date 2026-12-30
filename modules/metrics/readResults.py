@@ -10,6 +10,7 @@ import cv2
 import modules.utils.processUtils as procUtils
 import re
 import modules.metrics.pda_metric as metricsP
+from modules.utils.layout import FIBER_OUT_DIR, RESULTS_DIR, make_paths
 
 colors = ['blue', 'red', 'green', 'orange', 'purple']
 marker = ['o', 's', '>', '<', '^']
@@ -79,11 +80,11 @@ def constructGraph(fiber_name, metric, dfList, labelList, title, outputName, isA
 
     #caminho absoluto para os dados e output
     if isAll:
-        output_dir = os.path.join(base_root, "reconstructions", "fiber", "results", "graphs_of_results")
+        output_dir = os.path.join(RESULTS_DIR, "graphs_of_results")
     elif isCategory:
-        output_dir = os.path.join(base_root, "reconstructions", "fiber", prefix+"_glicerina")
+        output_dir = os.path.join(FIBER_OUT_DIR, prefix+"_glicerina")
     else:
-        output_dir = os.path.join(base_root, "reconstructions", "fiber", prefix+"_glicerina", fiber_name)
+        output_dir = make_paths(fiber_name).root
 
     quality = metric.upper()
     if "-" in metric:
@@ -137,7 +138,7 @@ def getRDGraphsReIm(fiberList, metrics=['psnr']):
         labelList = []
 
         prefix = re.split(r"[_.]+", fiberOpt)[0]
-        base_dir = os.path.join(base_root, "reconstructions", "fiber", f"{prefix}_glicerina", fiberOpt, "coolchic")
+        base_dir = os.path.join(make_paths(fiberOpt).root, "coolchic")
         df_real, df_imag = getStatsCoolChic(base_dir)
 
         dfList.append(df_real)
@@ -153,7 +154,7 @@ def getRDGraphComplex(fiberList, metrics=metricList):
 
     for fiberOpt in fiberList:
         prefix = re.split(r"[_.]+", fiberOpt)[0]
-        base_dir = os.path.join(base_root, "reconstructions", "fiber", f"{prefix}_glicerina", fiberOpt, "coolchic")
+        base_dir = os.path.join(make_paths(fiberOpt).root, "coolchic")
 
         for metricOpt in metrics:
             dfList = []
@@ -162,7 +163,7 @@ def getRDGraphComplex(fiberList, metrics=metricList):
                 df_complex = getStatsCCComplex(base_dir)
             else:
                 prefix = re.split(r"[_.]+", fiberOpt)[0]
-                hologram_dir = os.path.join(base_root, "reconstructions", "fiber", f"{prefix}_glicerina", fiberOpt, "hologram")
+                hologram_dir = make_paths(fiberOpt).hologram
                 df_complex = getStatsCCComplexSSIM(base_dir, hologram_dir)
     
             dfList.append(df_complex)
@@ -192,7 +193,7 @@ def getRDGraphPhaseAll(fiberList, phaseType, metrics, outputFilename, isAll=True
 
         df_data, _ = metricsP.getAllFibersPhaseMetric(fiberList, isPhaseWrapped, metricOpt)
 
-        base_dir = os.path.join(base_root, "reconstructions", "fiber", "results", "numbers_of_results")
+        base_dir = os.path.join(RESULTS_DIR, "numbers_of_results")
 
         if isPhaseWrapped:
             metricOpt = "pda-" + metricOpt
@@ -217,7 +218,7 @@ def getRDGraphPhaseAll(fiberList, phaseType, metrics, outputFilename, isAll=True
 
 
 def getRDGraphComplexAll(allFibers, metrics=metricList, isCategory=False, isAll=True):
-    output_dir = os.path.join(base_root, "reconstructions", "fiber", "results", "numbers_of_results")
+    output_dir = os.path.join(RESULTS_DIR, "numbers_of_results")
     for metric in metrics:
         df_mediaTotal, _ = getAllFibersDataComplex(allFibers, metric)
 
@@ -415,12 +416,12 @@ def getAllFibersDataComplex(allFibers, metric='psnr'):
     dfs_list = []
     for fiber in allFibers:
         prefix = re.split(r"[_.]+", fiber)[0]
-        base_dir = os.path.join(base_root, "reconstructions", "fiber", prefix+"_glicerina", fiber, "coolchic")
+        base_dir = os.path.join(make_paths(fiber).root, "coolchic")
 
         if metric == 'psnr':
             df_complex = getStatsCCComplex(base_dir)
         elif metric == 'ssim':
-            hologram_dir = os.path.join(base_root, "reconstructions", "fiber", prefix+"_glicerina", fiber, "hologram")
+            hologram_dir = make_paths(fiber).hologram
             df_complex = getStatsCCComplexSSIM(base_dir, hologram_dir)
         else:
             raise ValueError(f"Métrica desconhecida: {metric}")

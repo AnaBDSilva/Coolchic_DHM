@@ -1,6 +1,8 @@
 import numpy as np
 import cv2
+import os
 from modules.utils.processUtils import save_json, load_json, fiber_output_root
+from modules.utils.layout import ROI_DIR
 
 ########################################################################################################################################################################
 ## ROI related function: choose standart and apply to a hologram                                                                                                      ##
@@ -106,7 +108,7 @@ def select_roi_opencv(image, scale=0.3, initial_coords=None):
 # loads the specific fiber intensity and then allows for choosing the ROI standart
 def chooseStandartROI(fiber_name):
     # load the intensity to choose the roi
-    filepath = f"reconstructions/ROI/intensity/{fiber_name}_intensity.npy"
+    filepath = os.path.join(ROI_DIR, "intensity", f"{fiber_name}_intensity.npy")
     intensity = np.load(filepath)
 
     rmin, rmax, cmin, cmax = select_roi_opencv(intensity, scale=0.3)    
@@ -122,7 +124,7 @@ def chooseStandartROI(fiber_name):
         "cmax": float(cmax)
     }
         
-    filepath = f"reconstructions/ROI/ROI_measure.json"
+    filepath = os.path.join(ROI_DIR, "ROI_measure.json")
     save_json(filepath, info)
 
 def applyStandartROI(intensity=None, intensity_path=None):
@@ -144,6 +146,8 @@ def applyStandartROI(intensity=None, intensity_path=None):
 
     return rmin, rmax, cmin, cmax
 
-def load_roi(path="reconstructions/ROI/ROI_measure.json"):
+def load_roi(path=None):
+    if path is None:
+        path = os.path.join(ROI_DIR, "ROI_measure.json")
     info = load_json(path)
     return tuple(int(info[k]) for k in ("rmin", "rmax", "cmin", "cmax"))

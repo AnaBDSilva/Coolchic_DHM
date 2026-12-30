@@ -17,6 +17,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import modules.utils.processUtils as procUtils
 import modules.metrics.readResults as readR
+from modules.utils.layout import RESULTS_DIR, make_paths
 
 from skimage.metrics import structural_similarity as ssim
 
@@ -151,10 +152,9 @@ def pda_ssim(ph1, ph2, isWrapped):
 
 def get_metric_fiber(fiber_name, outputFilename, isPhaseWrapped, metric='psnr'):
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    base_root = os.path.dirname(script_dir) 
-    prefix = re.split(r"[_.]+", fiber_name)[0]
-    compressed_dir = os.path.join(base_root, "reconstructions", "fiber", f"{prefix}_glicerina", fiber_name, "coolchic")
-    reference_dir = os.path.join(base_root, "reconstructions", "fiber", f"{prefix}_glicerina", fiber_name, "reference")
+    paths = make_paths(fiber_name)
+    compressed_dir = os.path.join(paths.root, "coolchic")
+    reference_dir = paths.reference
 
     data = {'rate': [], metric: [], 'lmbda': []}
     df_complex = readR.getStatsCCComplex(compressed_dir)
@@ -223,8 +223,7 @@ def getAllFibersPhaseMetric(allFibers, isPhaseWrapped, metric='psnr'):
 def applyCorrelationMetrics(base_dir=None, output_dir=None):
     if base_dir is None:
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        base_root = os.path.dirname(script_dir) 
-        base_dir = os.path.join(base_root, "reconstructions", "fiber", "results", "numbers_of_results")
+        base_dir = os.path.join(RESULTS_DIR, "numbers_of_results")
     if output_dir is None:
         output_dir = os.path.join(os.path.dirname(os.path.dirname(base_dir)), "correlation_metrics")
 
