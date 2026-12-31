@@ -18,11 +18,17 @@ importlib.reload(utils)
 
 def threshold_FT(FT_holo, M, N):
 
-    '''
-    Variables:
-    FT_holo: numpy array with hologram spectrum data to be processed
-    M and N: integer varaibles representing the number of pixels in each dimension of 'FT_holo'
-    '''
+    """
+    Removes the DC term from the Fourier spectrum, normalizes intensity, and binarizes it using Otsu's method.
+
+    Args:
+        FT_holo (ndarray): Complex Fourier transform of the hologram.
+        M (int): Number of rows in FT_holo.
+        N (int): Number of columns in FT_holo.
+
+    Returns:
+        ndarray: Binary spectrum mask (1 = above threshold, 0 = background).
+    """
     
     # Calcular a intensidade (amplitude) da imagem transformada
     I = np.sqrt(np.abs(FT_holo))
@@ -53,10 +59,26 @@ def threshold_FT(FT_holo, M, N):
   
 def get_plus1(bw):
 
-    '''
-    Variables:
-    bw: numpy array with thresholded hologram spectrum data to be processed
-    '''
+    """
+    Keeps the two largest connected components and returns the first labeled
+    component's geometry as the candidate +1 order. The sign is not inferred;
+
+    Args:
+        bw (ndarray): Binary thresholded hologram spectrum.
+
+    Returns:
+        tuple:
+            - plus_coor (list[float]): Center coordinates [row, col] of the candidate treated as the +1 order.
+            - m (int): Bounding box height (rows).
+            - n (int): Bounding box width (columns).
+            - p (float): Vertical distance from spectrum center to +1 order center.
+            - q (float): Horizontal distance from spectrum center to +1 order center.
+            - col_min (int): Left column index of the bounding box.
+            - row_min (int): Top row index of the bounding box.
+            - width (int): Bounding box width.
+            - heigth (int): Bounding box height.
+            - circle_radius (float): Suggested circular mask radius (distance / 3).
+    """
     
     # Isolar as ordens de difração +1
     cc = label(bw, connectivity=1)
@@ -109,12 +131,19 @@ def get_plus1(bw):
 
 def filter_center_plus1(FT_holo, plus_coor, circle_radius):
 
-    '''
-    Variables:
-    FT_holo: numpy array with hologram spectrum data to be processed
-    plus_coor: list with two floating-point values representing the x-coordinate and y-coordinate of the center point of the +1 term
-    M and N: floating-point number that represents the radius of the mask to be applied
-    '''
+    """
+    Applies a circular mask to isolate the +1 order in the Fourier domain and returns the spatial field.
+
+    Args:
+        FT_holo (ndarray): Complex Fourier transform of the hologram.
+        plus_coor (list[float]): Center coordinates [row, col] of the +1 order.
+        circle_radius (float): Radius of the circular mask in pixels.
+
+    Returns:
+        tuple:
+            - final_field (ndarray): Reconstructed complex field (inverse FFT of masked spectrum).
+            - masked (ndarray): Masked Fourier spectrum.
+    """
     
     # A circle based mask
        
@@ -154,8 +183,18 @@ def filter_center_plus1(FT_holo, plus_coor, circle_radius):
 
 def get_center_plus1_only(masked_full, center, radius):
     """
-    Recebe a matriz já com a máscara aplicada, recorta a região desejada 
-    e devolve a transformada inversa.
+    Crops the masked +1 order region from the full spectrum and returns its inverse FFT.
+
+    Args:
+        masked_full (ndarray): Full-size masked Fourier spectrum.
+        center (list[float]): Center coordinates [row, col] of the +1 order.
+        radius (float): Crop half-size (radius) in pixels.
+
+    Returns:
+        tuple:
+            - final_field (ndarray): Complex field from the cropped +1 order.
+            - x_min (int): Starting column index of the crop.
+            - y_min (int): Starting row index of the crop.
     """
     h, w = masked_full.shape
     cx, cy = int(center[1]), int(center[0])
@@ -175,9 +214,16 @@ def get_center_plus1_only(masked_full, center, radius):
 
 def pad_with_zeros(small_matrix, target_size, y_start, x_start):
     """
-    Aplica a Transformada de Fourier, faz o zero-padding no domínio 
-    das frequências recolocando a ordem na sua posição original,
-    e devolve a matriz no domínio espacial (Inversa).
+    Places a cropped +1 order back at its original frequency-domain position with zero-padding.
+
+    Args:
+        small_matrix (ndarray): Cropped +1 order field in the spatial domain.
+        target_size (int): Output square dimension (target_size x target_size).
+        y_start (int): Starting row index in the full spectrum.
+        x_start (int): Starting column index in the full spectrum.
+
+    Returns:
+        ndarray: Zero-padded complex field in the spatial domain.
     """
     FT_small = np.fft.fftshift(np.fft.fft2(small_matrix))
     

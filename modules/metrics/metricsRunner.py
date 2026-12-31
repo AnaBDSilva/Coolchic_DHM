@@ -11,6 +11,13 @@ import modules.metrics.pda_metric as metricP
 ########################################################################################################################################################################
 
 def getMetricsHoloComplex(fiber, isCategory=False, isAll=False):
+    """Generate component and complex-hologram rate-distortion graphs.
+
+    Args:
+        fiber (str or list[str]): Sample ID or sample IDs to process.
+        isCategory (bool): Also create aggregate graphs grouped by category.
+        isAll (bool): Also create aggregate graphs for the supplied samples.
+    """
     fiberList = fiber if isinstance(fiber, list) else [fiber]
 
     readR.getRDGraphsReIm(fiberList)
@@ -28,6 +35,13 @@ def getMetricsHoloComplex(fiber, isCategory=False, isAll=False):
         readR.getRDGraphComplexAll(fiberList, isCategory=False)
 
 def getMetricsPhase(fiber, isCategory=False, isAll=False):
+    """Generate wrapped- and unwrapped-phase rate-distortion graphs.
+
+    Args:
+        fiber (str or list[str]): Sample ID or sample IDs to process.
+        isCategory (bool): Also create aggregate graphs grouped by category.
+        isAll (bool): Also create aggregate graphs for all IDs in layout.allFibers.
+    """
     fiberList = fiber if isinstance(fiber, list) else [fiber]
 
     readR.getRDGraphPhase(fiberList, "Wrapped", ['psnr', 'ssim'], "Phase_Wrapped", isPhaseWrapped=True)
@@ -51,6 +65,11 @@ def getMetricsPhase(fiber, isCategory=False, isAll=False):
         readR.getRDGraphPhaseAll(allFibers, "Unwrapped", ['ssim'], "Phase_Unwrapped", isAll=isAll, isPhaseWrapped=False)
 
 def getMetricsCombined(fibers):
+    """Create combined hologram/phase/PDA graphs for PSNR and SSIM.
+
+    Args:
+        fibers (list[str]): Sample IDs whose metric data will be aggregated.
+    """
     for metric in ['psnr', 'ssim']:
         df_holo, _ = readR.getAllFibersDataComplex(fibers, metric)
         df_phase, _ = metricP.getAllFibersPhaseMetric(fibers, False, metric)

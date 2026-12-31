@@ -12,6 +12,18 @@ if PROJECT_ROOT not in sys.path:
 ########################################################################################################################################################################
 
 def calc_zobj(zi, t, M, Mag):
+    """
+    Converts an image-plane propagation distance to the corresponding object-plane distance.
+
+    Args:
+        zi (float): Image-plane distance.
+        t (float): Tube lens focal length.
+        M (float): Objective magnification.
+        Mag (float): Total transverse magnification.
+
+    Returns:
+        float: Object-plane distance (zobj).
+    """
     fl = t/M
 
     zobj = zi*fl/(Mag*(zi + fl*Mag))
@@ -19,7 +31,13 @@ def calc_zobj(zi, t, M, Mag):
 
 def variance_norm(imagen):
     """
-    Focusing function based on normalized variance of an image.
+    Computes the normalized variance focus metric of a 2D image.
+
+    Args:
+        imagen (ndarray): 2D intensity image.
+
+    Returns:
+        float: Normalized variance value.
     """
     y, x = imagen.shape
 
@@ -31,20 +49,16 @@ def variance_norm(imagen):
 
 def Rect_Window(Nx, Ny, eta, w):
     """
-    Rectangular apodization Tukey window
-    
-    Parameters
-    ----------
-    Nx, Ny : int
-        Window size in x and y
-    eta : float
-        Internal radius (0 < eta < 1 - w)
-    w : float
-        Cosine decay width (w < 1 - eta)
+    Generates a 2D rectangular Tukey apodization window.
 
-    Returns
-    -------
-    window : 2D numpy array
+    Args:
+        Nx (int): Window width (columns).
+        Ny (int): Window height (rows).
+        eta (float): Inner flat-top radius (0 < eta < 1 - w).
+        w (float): Cosine taper width (w < 1 - eta).
+
+    Returns:
+        ndarray: 2D apodization window of shape (Ny, Nx).
     """
 
     # Equivalente a linspace(-1,1,N) do MATLAB
@@ -77,16 +91,16 @@ def Rect_Window(Nx, Ny, eta, w):
 
 def pre_process(recParams, IH):
     """
-    Parameters
-    ----------
-    IH : 2D numpy array
-        Input hologram
-    Nout : int
-        Desired output size (square)
-    isDecimate : bool
-        If True, subsample by factor 2
-    """
+    Decimates (if enabled) and centrally crops or zero-pads the hologram to
+    exactly recParams.nout by recParams.nout pixels.
 
+    Args:
+        recParams (ReconstructionParams): Reconstruction parameters (decmt, nout).
+        IH (ndarray): Raw 2D input hologram.
+
+    Returns:
+        ndarray: Square pre-processed hologram of shape (nout, nout).
+    """
     # Recortar o holograma original (decimação)
     if recParams.decmt:
         IH = IH[::2, ::2]
@@ -133,6 +147,13 @@ def pre_process(recParams, IH):
 ########################################################################################################################################################################
 
 def save_json(path, data):
+    """
+    Saves data to a JSON file, creating parent directories if they do not exist.
+
+    Args:
+        path (str): Output JSON file path.
+        data (dict): JSON-serializable data to save.
+    """
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -140,6 +161,15 @@ def save_json(path, data):
         json.dump(data, f, indent=4)
 
 def load_json(path):
+    """
+    Loads and parses data from a JSON file.
+
+    Args:
+        path (str): Path to the JSON file.
+
+    Returns:
+        dict: Parsed JSON contents.
+    """
     if not os.path.exists(path):
         raise FileNotFoundError(
             f"File not found: {path}. Run the reference step first."
@@ -148,4 +178,13 @@ def load_json(path):
         return json.load(f)
 
 def fiber_output_root(filenameHolo):
-       return make_paths(filenameHolo).root
+    """
+    Returns the root output directory path for a given fiber/hologram.
+
+    Args:
+        filenameHolo (str): Name of the fiber/hologram.
+
+    Returns:
+        str: Root output directory path.
+    """
+    return make_paths(filenameHolo).root

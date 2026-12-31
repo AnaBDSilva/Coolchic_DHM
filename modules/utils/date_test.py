@@ -1,10 +1,22 @@
-"""Show the creation date of every .mat file, grouped by folder. Read-only.
+"""Show each .mat file's header timestamp, falling back to file modification time.
+Results are grouped by folder. This script is read-only.
 
-Usage: python mat_dates.py [data/DataIn]
+Usage: python date_test.py [data/DataIn]
 """
 import os, re, sys, time
 
 def mat_date(path):
+    """
+    Returns the timestamp found in the .mat header, or the file modification time.
+
+    Args:
+        path (str): Path to the .mat file.
+
+    Returns:
+        tuple:
+            - date (str): Timestamp string (e.g., 'Thu Nov 19 10:15:30 2020').
+            - source (str): 'header' if read from the .mat header, otherwise 'file modified'.
+    """
     with open(path, "rb") as f:
         header = f.read(116).decode("latin-1")
     m = re.search(r"Created on: (\w{3} \w{3} [ \d]\d \d\d:\d\d:\d\d \d{4})", header)

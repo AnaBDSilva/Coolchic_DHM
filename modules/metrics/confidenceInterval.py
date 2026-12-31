@@ -34,6 +34,16 @@ cannabis = ["cannabis_1g", "cannabis_2g", "cannabis_3g"]
 allFibers = np.concatenate((fibersA, fibersB, cannabis)).tolist()
 
 def mean_confidence_interval(data, confidence=0.95):
+    """Return the sample mean and a two-sided Student-t confidence interval.
+
+    Args:
+        data (iterable): Numeric observations.
+        confidence (float): Confidence level, such as 0.95.
+
+    Returns:
+        tuple: (mean, lower_bound, upper_bound). For fewer than two observations,
+        all three values are the sample mean.
+    """
     #converter para floats
     a = np.array(data, dtype=float)
     n = len(a)
@@ -51,6 +61,20 @@ def mean_confidence_interval(data, confidence=0.95):
     return mean, mean - margin, mean + margin
 
 def summarize_metric(df, group_col, metric_col, confidence=0.95):
+    """Summarize a metric and its confidence interval for each group.
+
+    The output also includes the group's mean bitrate, observation count,
+    and lower/upper error-bar lengths.
+
+    Args:
+        df (DataFrame): Observations containing group_col, metric_col, and rate.
+        group_col (str): Column used to group observations.
+        metric_col (str): Metric column to summarize.
+        confidence (float): Confidence level passed to mean_confidence_interval.
+
+    Returns:
+        DataFrame: One sorted summary row per group.
+    """
     rows = []
     for gval, g in df.groupby(group_col):
         mean, low, high = mean_confidence_interval(g[metric_col], confidence)
@@ -69,6 +93,18 @@ def summarize_metric(df, group_col, metric_col, confidence=0.95):
     return out
 
 def create_combined_error_graph(psnr_dfs, ssim_dfs, labels, extraInfo, outputName):
+    """Plot PSNR and SSIM confidence intervals for multiple data groups.
+
+    Args:
+        psnr_dfs (list[DataFrame]): Per-group PSNR observations.
+        ssim_dfs (list[DataFrame]): Per-group SSIM observations.
+        labels (list[str]): Legend labels corresponding to the dataframes.
+        extraInfo (str): Annotation displayed below the plots.
+        outputName (str): Suffix used in the saved PNG filename.
+
+    Saves the figure under the confidence-interval results directory and
+    displays it.
+    """
     colors = ['blue', 'red', 'green']
     markers = ['o', 's', '^']
 
@@ -127,6 +163,16 @@ def create_combined_error_graph(psnr_dfs, ssim_dfs, labels, extraInfo, outputNam
 
 
 def create_error_graph(df_dataP, df_dataS, extraInfo, outputName):
+    """Save confidence summaries and plot PSNR and SSIM for one dataset.
+
+    Args:
+        df_dataP (DataFrame): PSNR observations with rate and lambda columns.
+        df_dataS (DataFrame): SSIM observations with rate and lambda columns.
+        extraInfo (str): Annotation displayed below the plots.
+        outputName (str): Suffix used for the saved JSON and PNG filenames.
+
+    Writes one JSON summary per metric, saves the graph, and displays it.
+    """
     psnr_sum = summarize_metric(df_dataP, "lmbda", "psnr")
     ssim_sum = summarize_metric(df_dataS, "lmbda", "ssim")
 

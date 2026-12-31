@@ -14,20 +14,21 @@ import modules.utils.orderDetect as aod
 ============================================================
 FUNCTION INDEX
 ============================================================
- 
+
 STEP 2 - Fourier Transform & Order Selection
 ---------------------------------------------
 manualOrderSelection(u1, u1r)
     Applies FFT and lets the user manually select the +1 order
-    via spatial filter selection.
- 
-showInitialHologramState(ft_holo, imgHolo, procHolo, procRef, u1)
-    Displays hologram, reference, spectrum and contrast hologram
-    in a 2x2 subplot with spatial/frequency coordinates.
- 
-autoOrderSelect(filenameHolo, u1, u1r, onlyOrderPlus1=True)
-    Automatically locates and isolates the +1 diffraction order
-    using thresholding and geometric detection.
+    using spatial filtering.
+
+showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
+    Displays hologram, reference, spectrum, and contrast hologram
+    in a 2x2 subplot with spatial and frequency coordinates.
+
+autoOrderSelect(u1, u1r)
+    Applies FFT and automatically isolates a candidate diffraction order
+    using thresholding and geometric detection. The detector assumes that
+    its selected component is the +1 order.
 
 ============================================================
 '''
@@ -36,25 +37,19 @@ autoOrderSelect(filenameHolo, u1, u1r, onlyOrderPlus1=True)
 # STEP 2 - Fourier Transform
 # ****************************************************
 def manualOrderSelection(u1, u1r):    
-    '''
-    applys FT to the hologram and then asks the user to select the order manually
+    """
+    Applies FFT and lets the user manually select the +1 diffraction order.
 
-    Parameters
-    ----
-    u1 : ndarray
-        the hologram in its complex form after being pre-processed, or a constrast hologram
-    u1r : ndarray
-        the reference hologram in its complex form after being pre-processed
-    
-    Returns
-    ----
-    ft_holo : ndarray
-        the hologram in the Fourier domain
-    holo_filter : ndarray
-        may contain either just plus one order, or the full hologram with only the plus one order info
-    ref_filter : ndarray
-        the full reference hologram with only the order plus one info 
-    '''
+    Args:
+        u1 (ndarray): Pre-processed hologram (or contrast hologram).
+        u1r (ndarray): Pre-processed reference hologram.
+
+    Returns:
+        tuple:
+            - ft_holo (ndarray): Hologram in the Fourier domain.
+            - holo_filter (ndarray): Filtered hologram containing only the +1 order.
+            - ref_filter (ndarray): Filtered reference hologram with the same mask.
+    """
     # FFT para obter o espectro do holograma
     ft_holo = utils.FT(u1)
 
@@ -66,23 +61,17 @@ def manualOrderSelection(u1, u1r):
 
     
 def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1):
-    '''
-    show the hologram, the reference, the hologram spectrum and the contrast hologram
+    """
+    Plots the hologram, reference, spectrum, and contrast hologram in a 2x2 grid.
 
-    Parameters
-    ----
-    ft_holo : ndarray
-        the hologram in the Fourier domain
-    imgHolo : ndarray
-        the hologram in its complex form
-    procHolo : ndarray
-        the hologram in its complex form after being pre-processed
-    procRef : ndarray
-        the reference hologram in its complex form after being pre-processed
-    u1 : ndarray
-        the hologram in its complex form after being pre-processed, or a constrast hologram
-    ----
-    '''
+    Args:
+        recParams (ReconstructionParams): Reconstruction settings (dx, mtransv, decmt).
+        ft_holo (ndarray): Hologram in the Fourier domain.
+        imgHolo (ndarray): Original hologram image (used for shape reference).
+        procHolo (ndarray): Pre-processed hologram.
+        procRef (ndarray): Pre-processed reference hologram.
+        u1 (ndarray): Pre-processed or contrast hologram.
+    """
     M0, N0 = imgHolo.shape
     M, N = u1.shape
     ft_holo_int = utils.intensity(ft_holo, True)
@@ -196,40 +185,24 @@ def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
 # STEP 2.1 - Optional auto order +1 selection
 #  ****************************************************
 
-def autoOrderSelect(recParams, u1, u1r):
-    '''
-    applies the Fourier Transform and utilizes the autoOrderSelection module to localize and create a mask
-    on the order +1, and apply it to the hologram in the frequency domain
+def autoOrderSelect(u1, u1r):
+    """
+    Applies FFT and isolates a candidate diffraction order automatically.
+    The detector does not infer the order sign; it assumes the selected
+    component corresponds to +1 for the acquisition's orientation.
 
-    Parameters
-    ----
-    filenameHolo : str
-        name of the fiber being anylized
-    u1 : ndarray
-        the hologram in its complex form after being pre-processed, or a constrast hologram
-    u1r : ndarray
-        the reference hologram in its complex form after being pre-processed
-    onlyOrderPlus1 : boolean
-        default=True, if the hologram is the cut of the +1 order is True, otherwise its the full hologram
+    Args:
+        u1 (ndarray): Pre-processed hologram (or contrast hologram).
+        u1r (ndarray): Pre-processed reference hologram.
 
-    Returns
-    ----
-    ft_holo : ndarray
-        the hologram in the Fourier domain
-    x_min : int
-        starting column of the box that has the plus one order, only
-        meaningful when onlyOrderPlus1=True; otherwise it's just 0, since
-        no crop is applied in that case
-    y_min : int
-        starting row of the box that has the plus one order, only
-        meaningful when onlyOrderPlus1=True; otherwise it's just 0, since
-        no crop is applied in that case
-    holo_filter : ndarray
-        may contain either just plus one order, or the full hologram with only the plus one order info
-    ref_filter : ndarray
-        the full reference hologram with only the order plus one info 
-    '''
-    # FFT para obter o espectro do holograma
+    Returns:
+        tuple:
+            - ft_holo (ndarray): Hologram in the Fourier domain.
+            - holo_filter (ndarray): Filtered hologram containing only the +1 order.
+            - ref_filter (ndarray): Filtered reference hologram with the same mask.
+            - infoOrder1 (dict): Detected center ('orderCenterx', 'orderCentery') and 'circleRadius'.
+            - masked (ndarray): Masked Fourier spectrum containing the selected order.
+    """
     ft_holo = utils.FT(u1)
     
     M, N = ft_holo.shape

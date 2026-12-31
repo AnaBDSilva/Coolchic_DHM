@@ -8,6 +8,26 @@ import modules.utils.processUtils as procUtils
 
 def compute_descriptors(phase, mask=None, wavelength=632.8e-9, dx=2.2e-6 / 12.8,
                         win=7, bins=64, glcm_levels=32, tensor_sigma=2.0):
+    """Compute scalar morphology, texture, and spatial descriptors from phase.
+
+    Phase is converted to optical path difference (OPD) using
+    wavelength / (2*pi); dx and wavelength are in metres.
+
+    Args:
+        phase (ndarray): Two-dimensional phase map in radians.
+        mask (ndarray, optional): Boolean-like selection of pixels used for
+            descriptor statistics. Defaults to the full image.
+        wavelength (float): Wavelength in metres.
+        dx (float): Sample-plane pixel pitch in metres.
+        win (int): Window size for local variance.
+        bins (int): Number of histogram bins used for entropy.
+        glcm_levels (int): Gray-level count for the GLCM descriptors.
+        tensor_sigma (float): Gaussian scale for the structure tensor.
+
+    Returns:
+        dict: Scalar OPD, roughness, texture, anisotropy, correlation, and
+        dominant-frequency descriptors, plus the radial PSD profile array.
+    """
     phase = np.asarray(phase, dtype=float)
     #if there isnt a mask create one that covers the whole image
     if mask is None:
@@ -89,7 +109,14 @@ def compute_descriptors(phase, mask=None, wavelength=632.8e-9, dx=2.2e-6 / 12.8,
 
 
 def _radial_mean(a):
-    """Radial average around the array centre."""
+    """Compute the mean value of each integer-radius ring around the center.
+
+    Args:
+        a (ndarray): Two-dimensional array.
+
+    Returns:
+        ndarray: One-dimensional radial profile, ending at the inscribed radius.
+    """
     cy, cx = np.array(a.shape) // 2
     y, x = np.indices(a.shape)
     r = np.hypot(y - cy, x - cx).astype(int)
@@ -101,9 +128,22 @@ def _radial_mean(a):
 
 
 def runQuantMethods(recParams, phase_corr, mask_fiber, filenameHolo, tag="phase_corr"):
-    '''
-    computes the phase descriptors for one fiber and saves them
-    '''
+    """Compute and save quantitative descriptors for one reconstructed sample.
+
+    The current implementation negates phase_corr before computing descriptors.
+
+    Args:
+        recParams (ReconstructionParams): Wavelength, pixel pitch, and
+            magnification used to convert to sample-plane units.
+        phase_corr (ndarray): Corrected phase map in radians.
+        mask_fiber (ndarray): Fiber-region mask; truthy pixels are included.
+        filenameHolo (str): Full sample ID used to locate its output folder.
+        tag (str): Suffix used in the JSON and NumPy output filenames.
+
+    Returns:
+        dict: Scalar descriptors saved as JSON. The radial PSD profile and
+        fiber mask are also saved as separate NumPy files.
+    """
     out_dir = os.path.join(procUtils.fiber_output_root(filenameHolo), "quant_methods")
     os.makedirs(out_dir, exist_ok=True)
 

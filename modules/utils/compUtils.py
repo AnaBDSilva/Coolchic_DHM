@@ -15,6 +15,16 @@ import re
 from modules.utils.layout import make_paths
 
 def compress_hologram(fiber_name, lmbda, bits, iterations=2000, filename="holo"):
+    """
+    Compresses the real and imaginary hologram PNGs using Cool-Chic (cc_encode.py).
+
+    Args:
+        fiber_name (str): Name/ID of the fiber sample.
+        lmbda (str): Rate-distortion lambda parameter for Cool-Chic.
+        bits (int): Bit depth of the input PNGs (8 or 16).
+        iterations (int, optional): Number of training iterations. Defaults to 2000.
+        filename (str, optional): Base filename prefix. Defaults to 'holo'.
+    """
     base = make_paths(fiber_name).root
     ##### REAL
     input_path  = f"{base}/hologram/{filename}_real_{str(bits)}bits.png"
@@ -54,6 +64,15 @@ def compress_hologram(fiber_name, lmbda, bits, iterations=2000, filename="holo")
     ], check=True, env=env)
 
 def decompress_hologram(fiber_name, lmbda, bits, filename="holo"):
+    """
+    Decompresses the real and imaginary .cool files into .ppm images using Cool-Chic (cc_decode.py).
+
+    Args:
+        fiber_name (str): Name/ID of the fiber sample.
+        lmbda (str): Rate-distortion lambda parameter used during compression.
+        bits (int): Bit depth used during compression (8 or 16).
+        filename (str, optional): Base filename prefix. Defaults to 'holo'.
+    """
     base = make_paths(fiber_name).root
     ##### REAL
     input_path  = f"{base}/coolchic/lmbda_{lmbda}/{filename}_real_{bits}bits_comp.cool"
@@ -76,6 +95,22 @@ def decompress_hologram(fiber_name, lmbda, bits, filename="holo"):
     ], check=True)
 
 def normalizeComplexMatrix(hologram, bits):
+    """
+    Splits a complex hologram into real and imaginary parts and normalizes both to integer arrays.
+
+    Args:
+        hologram (ndarray): Complex-valued hologram matrix.
+        bits (int): Target bit depth (8 for uint8, 16 for uint16).
+
+    Returns:
+        tuple:
+            - holo_real_b (ndarray): Normalized real component as uint8/uint16.
+            - holo_imag_b (ndarray): Normalized imaginary component as uint8/uint16.
+            - minR (float): Minimum value of the original real component.
+            - maxR (float): Maximum value of the original real component.
+            - minI (float): Minimum value of the original imaginary component.
+            - maxI (float): Maximum value of the original imaginary component.
+    """
     if bits == 8:
         dtype = np.uint8
         max_scale = 255
@@ -101,6 +136,22 @@ def normalizeComplexMatrix(hologram, bits):
     return holo_real_b, holo_imag_b, minR, maxR, minI, maxI
 
 def denormalizeRealImag(fiber_name, lmbda, bits, minR, maxR, minI, maxI, filename="holo"):
+    """
+    Loads decoded .ppm images, denormalizes them to their original ranges, and rebuilds the complex hologram.
+
+    Args:
+        fiber_name (str): Name/ID of the fiber sample.
+        lmbda (str): Rate-distortion lambda parameter used during compression.
+        bits (int): Bit depth used during compression (8 or 16).
+        minR (float): Original minimum of the real component.
+        maxR (float): Original maximum of the real component.
+        minI (float): Original minimum of the imaginary component.
+        maxI (float): Original maximum of the imaginary component.
+        filename (str, optional): Base filename prefix. Defaults to 'holo'.
+
+    Returns:
+        ndarray: Reconstructed complex-valued hologram matrix.
+    """
     base = make_paths(fiber_name).root
     output_ppm_r  = f"{base}/coolchic/lmbda_{lmbda}/{filename}_real_{bits}bits_decomp.ppm"
     output_ppm_i  = f"{base}/coolchic/lmbda_{lmbda}/{filename}_imag_{bits}bits_decomp.ppm"

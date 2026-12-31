@@ -1,4 +1,6 @@
-"""Scan DataIn and pair each sample with its reference (same day, then same name). Read-only.
+"""Scan DataIn and pair samples with same-day references.
+Matching name prefixes restrict candidates when available; ambiguous or missing
+matches remain unpaired unless an override applies. Read-only.
 
 Usage: python scan_layout.py [data/DataIn]
 """
@@ -25,22 +27,67 @@ class Category:
     problems: tuple
 
 def natural(s):
+    """
+    Converts a string into a list of lowercase text and integers for natural sorting.
+
+    Args:
+        s (str): Input string (typically a filename).
+
+    Returns:
+        list: Mixed list of str and int chunks usable as a sort key.
+    """
     return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
 
 def mat_day(path):
-    """Day written in the .mat header, e.g. 'Nov 19 2020' ("" if there is none)."""
+    """
+    Extracts the creation date from the 116-byte header of a .mat file.
+
+    Args:
+        path (str): Path to the .mat file.
+
+    Returns:
+        str: Formatted date string (e.g., 'Nov 19 2020'), or '' if not found.
+    """
     with open(path, "rb") as f:
         header = f.read(116).decode("latin-1")
     m = re.search(r"Created on: \w{3} (\w{3}) ([ \d]\d) \d\d:\d\d:\d\d (\d{4})", header)
     return f"{m[1]} {int(m[2]):02d} {m[3]}" if m else ""
 
 def ref_prefix(ref):
-    """The sample name inside a ref name: what comes before 'ref', or after it if 'ref' is at the front.
-    'CellA20xRef1.mat' -> 'CellA20x', 'Ref1-FiberB.mat' -> 'FiberB'."""
+    """
+    Extracts the sample name embedded in a reference filename.
+
+    Example:
+        'CellA20xRef1.mat' -> 'CellA20x'
+        'Ref1-FiberB.mat'  -> 'FiberB'
+
+    Args:
+        ref (str): Reference .mat filename.
+
+    Returns:
+        str: Extracted sample name prefix/suffix without separators.
+    """
     before, after = re.split("ref", ref[:-4], maxsplit=1, flags=re.I)
     return before.rstrip("_- ") or after.lstrip("0123456789_- ")
 
 def pair_by_day(folder, samples, refs, date_only=False, avoid=""):
+    """
+    Pairs each sample with a unique reference recorded on the same day.
+    If any reference names match the sample prefix, only those references
+    are considered; otherwise, all references in the folder are candidates.
+
+    Args:
+        folder (str): Directory containing the .mat files.
+        samples (list[str]): Sample names (without '.mat' extension).
+        refs (list[str]): Candidate reference filenames.
+        date_only (bool, optional): If True, ignores name prefixes and matches by date only. Defaults to False.
+        avoid (str, optional): Substring to deprioritize when multiple refs share the same day. Defaults to ''.
+
+    Returns:
+        tuple:
+            - pairs (dict): Mapping of sample name to matched reference filename ('' if ambiguous/missing).
+            - problems (list[str]): Descriptions of samples without a unique match.
+    """
     days = {r: mat_day(os.path.join(folder, r)) for r in refs}
     pairs, problems = {}, []
     for name in samples:
@@ -56,6 +103,15 @@ def pair_by_day(folder, samples, refs, date_only=False, avoid=""):
     return pairs, problems
 
 def scan(data_dir):
+    """
+    Walks data_dir, pairs samples with references per folder, and applies OVERRIDES.
+
+    Args:
+        data_dir (str): Root input directory to scan.
+
+    Returns:
+        dict[str, Category]: Mapping of relative folder key to its Category object.
+    """
     found = {}
     for folder, subdirs, files in os.walk(data_dir):
         subdirs[:] = sorted(d for d in subdirs if d not in IGNORE)
@@ -78,6 +134,13 @@ def scan(data_dir):
     return found
 
 def show_plan(found, out_dir):
+    """
+    Prints a readable summary of sample-to-reference pairings, output paths, and problems.
+
+    Args:
+        found (dict[str, Category]): Output dictionary from scan().
+        out_dir (str): Root output directory used to display target paths.
+    """
     for c in found.values():
         print(f"\n[{'!!' if c.problems else 'OK'}] {c.key}: {len(c.pairs)} samples")
         print(f"  output -> {out_dir}/{c.key}/<sample>/")

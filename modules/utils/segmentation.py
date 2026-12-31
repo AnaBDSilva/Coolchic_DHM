@@ -9,8 +9,17 @@ import cv2, json, os
 
 def fit_plane(x, y, z):
     """
-    Ajusta plano z = ax + by + c por mínimos quadrados
+    Fits a plane z = ax + by + c using least squares.
+
+    Args:
+        x (ndarray): X coordinates.
+        y (ndarray): Y coordinates.
+        z (ndarray): Values at (x, y).
+
+    Returns:
+        tuple: Plane coefficients (a, b, c).
     """
+
     X = np.column_stack((x.flatten(), y.flatten(), np.ones_like(x.flatten())))
     Z = z.flatten()
 
@@ -22,6 +31,19 @@ def fit_plane(x, y, z):
 # ---------- PADDING AND REVERSE -> TRY TO LEVEL PLANE ----------
 
 def pad_for_segmentation(image, nout=None):
+    """
+    Pads the image as evenly as possible using the estimated background
+    median value. If an odd number of pixels is needed, the extra pixel is
+    added to the bottom or right.
+
+    Args:
+        image (ndarray): Input 2D image.
+        nout (int, optional): Target square side length. Defaults to max(M, N) + 300.
+
+    Returns:
+        ndarray: Padded image.
+    """
+
     M, N = image.shape
     #se não existir limite adicionar ao maior lado 300 de espaço, para garantir que sempre tem espaço de qualquer dos lados
     if nout is None:
@@ -43,8 +65,16 @@ def pad_for_segmentation(image, nout=None):
 
 def unpad_from_segmentation(padded_image, orig_shape):
     """
-    Removes the padding added by pad_for_segmentation, restoring orig_shape (M, N).
+    Removes the padding added by pad_for_segmentation, restoring the original shape.
+
+    Args:
+        padded_image (ndarray): Padded image.
+        orig_shape (ndarray): Reference array whose shape (M, N) will be restored.
+
+    Returns:
+        ndarray: Cropped image matching orig_shape.shape.
     """
+
     M, N = orig_shape.shape
     nout_M, nout_N = padded_image.shape[:2]
 
@@ -58,9 +88,16 @@ def unpad_from_segmentation(padded_image, orig_shape):
 
 def _draw_freehand_cv2(resized_gray, window_name="Freehand GrabCut (Drag mouse, 'r'=reset, Enter/Space=confirm)"):
     """
-    Opens an OpenCV window, lets you draw a freehand loop around the fiber,
-    and returns the polygon vertices [(x, y), ...] in resized image coordinates.
+    Opens an OpenCV window to draw a freehand loop around the fiber.
+
+    Args:
+        resized_gray (ndarray): Grayscale image resized for display.
+        window_name (str, optional): OpenCV window title.
+
+    Returns:
+        list[tuple]: Polygon vertices [(x, y), ...] in resized image coordinates.
     """
+
     base_bgr = cv2.cvtColor(resized_gray, cv2.COLOR_GRAY2BGR)
     display = base_bgr.copy()
     points = []
@@ -112,12 +149,32 @@ def _draw_freehand_cv2(resized_gray, window_name="Freehand GrabCut (Drag mouse, 
 # ---------- GET ROI COORDINATES ----------
 
 def _roi_polygon(resized_img):
+    """
+    Runs the freehand polygon selector and validates the vertex count.
+
+    Args:
+        resized_img (ndarray): Image resized for display.
+
+    Returns:
+        ndarray: Polygon vertices as float64 array of shape (N, 2).
+    """
+
     pts = _draw_freehand_cv2(resized_img)
     if len(pts) < 3:
         raise ValueError("Selection cancelled or invalid (fewer than 3 points).")
     return np.array(pts, dtype=np.float64)
 
 def _roi_rect(resized_img):
+    """
+    Opens OpenCV's rectangular ROI selector and converts the box to 4 corner points.
+
+    Args:
+        resized_img (ndarray): Image resized for display.
+
+    Returns:
+        ndarray: Rectangle corner vertices as float64 array of shape (4, 2).
+    """
+
     x, y, w, h = cv2.selectROI("GrabCut ROI", resized_img, showCrosshair=True)
     cv2.destroyAllWindows()
     if w == 0 or h == 0:
@@ -132,16 +189,17 @@ ROI_SELECTORS = {
 
 def select_roi(img_norm, shape, scale):
     """
-        Resizes que normalized image and calls the ROI selector in the chosen shape, returning the chosen coordinates
+    Resizes the normalized image for display, runs the chosen ROI selector, and scales coordinates back.
 
-        Parameters:
-            img_norm : input image normalized as 8 bit
-            shape : which shape to use to draw in ROI
-            scale : scaling factor for display
-    
-        Returns:
-            roi_pts : ROI coordinates in the shape chosen (polygon/freehand, rect)
+    Args:
+        img_norm (ndarray): 8-bit normalized input image.
+        shape (str): ROI selector type ('polygon' or 'rect').
+        scale (float): Display scaling factor.
+
+    Returns:
+        ndarray: ROI vertices in original image coordinates (int32).
     """
+
     h, w = img_norm.shape
     resized = cv2.resize(img_norm, (int(w * scale), int(h * scale)))
     pts_resized = ROI_SELECTORS[shape](resized)
@@ -149,8 +207,17 @@ def select_roi(img_norm, shape, scale):
 
 def select_region_mask(image, shape="rect", scale=0.3):
     """
-        Região desenhada pelo utilizador como máscara binária (1 = dentro).
+    Returns a binary mask (1 = inside, 0 = outside) from a user-drawn ROI.
+
+    Args:
+        image (ndarray): Input 2D image.
+        shape (str, optional): ROI selector type ('polygon' or 'rect'). Defaults to 'rect'.
+        scale (float, optional): Display scaling factor. Defaults to 0.3.
+
+    Returns:
+        ndarray: Binary mask matching image shape.
     """
+
     img_norm = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     pts = select_roi(img_norm, shape, scale)
     mask = np.zeros(img_norm.shape, np.uint8)
@@ -160,6 +227,16 @@ def select_region_mask(image, shape="rect", scale=0.3):
 # ---------- GRABCUT AND PREPARATIONS ----------
 
 def roi_to_grabcut_mask(shape_hw, pts):
+    """
+    Converts ROI polygon vertices into a GrabCut initialization mask.
+
+    Args:
+        shape_hw (tuple): Target mask shape (height, width).
+        pts (ndarray): Polygon vertices outlining probable foreground.
+
+    Returns:
+        ndarray: GrabCut mask labeled with GC_BGD and GC_PR_FGD.
+    """
     mask = np.full(shape_hw, cv2.GC_BGD, dtype=np.uint8)
     cv2.fillPoly(mask, [pts], cv2.GC_PR_FGD)
     if not (mask == cv2.GC_BGD).any() or not (mask == cv2.GC_PR_FGD).any():
@@ -167,6 +244,17 @@ def roi_to_grabcut_mask(shape_hw, pts):
     return mask
 
 def run_grabcut(img_norm, mask, iters=5):
+    """
+    Runs OpenCV GrabCut on a grayscale image using the provided mask.
+
+    Args:
+        img_norm (ndarray): 8-bit normalized grayscale image.
+        mask (ndarray): Initialized GrabCut mask.
+        iters (int, optional): Number of GrabCut iterations. Defaults to 5.
+
+    Returns:
+        ndarray: Binary fiber mask (1 = fiber, 0 = background).
+    """
     img_rgb = cv2.cvtColor(img_norm, cv2.COLOR_GRAY2RGB)
     bgd = np.zeros((1, 65), np.float64)
     fgd = np.zeros((1, 65), np.float64)
@@ -177,8 +265,15 @@ def run_grabcut(img_norm, mask, iters=5):
 
 def segment_fiber_grabcut(image, shape="rect", scale=0.3):
     """
-    GrabCut automatic.
-    Returns: mask_fiber (1 = fiber, 0 = bg)
+    Runs GrabCut initialized from a single user-drawn ROI.
+
+    Args:
+        image (ndarray): Input 2D image.
+        shape (str, optional): ROI selector type ('polygon' or 'rect'). Defaults to 'rect'.
+        scale (float, optional): Display scaling factor. Defaults to 0.3.
+
+    Returns:
+        ndarray: Binary fiber mask (1 = fiber, 0 = background).
     """
     img_norm = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     pts = select_roi(img_norm, shape, scale)
@@ -188,8 +283,15 @@ def segment_fiber_grabcut(image, shape="rect", scale=0.3):
 
 def segment_fiber_grabcut_seeds(image, shape="rect", scale=0.3):
     """
-    GrabCut with manual seeds (foreground + background).
-    Returns: mask_fiber (1 = fiber, 0 = bg)
+    Runs GrabCut initialized from manual foreground and background seed regions.
+
+    Args:
+        image (ndarray): Input 2D image.
+        shape (str, optional): ROI selector type ('polygon' or 'rect'). Defaults to 'rect'.
+        scale (float, optional): Display scaling factor. Defaults to 0.3.
+
+    Returns:
+        ndarray: Binary fiber mask (1 = fiber, 0 = background).
     """
     img = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     mask = np.full(img.shape, cv2.GC_PR_BGD, dtype=np.uint8)

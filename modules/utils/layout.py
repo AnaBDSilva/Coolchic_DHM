@@ -27,6 +27,14 @@ allFibers = list(TYPE_OF)
 # ---------- as pastas de saída de uma amostra ----------
 @dataclass(frozen=True)
 class FiberPaths:
+    """
+    Stores output path metadata for a single sample and builds its subdirectory paths.
+
+    Attributes:
+        root (str): Sample root directory inside DATA_OUT_DIR.
+        name (str): Sample filename stem (without category prefix).
+        id (str): Full sample identifier ('<category>/<name>').
+    """
     root: str
     name: str
     id: str
@@ -54,6 +62,16 @@ class FiberPaths:
                             for d in ("logs_real", "logs_imag", "phase", "3D")]
 
 def _validate_sample_id(sample_id):
+    """
+    Validates that sample_id is a known string ID in TYPE_OF.
+
+    Args:
+        sample_id (str): Full sample identifier to validate.
+
+    Raises:
+        TypeError: If sample_id is not a string.
+        KeyError: If sample_id is not found in TYPE_OF (includes close-match hints).
+    """
     if not isinstance(sample_id, str):
         raise TypeError(
             f"Sample ID must be a string, got {type(sample_id).__name__}: {sample_id!r}"
@@ -69,7 +87,16 @@ def _validate_sample_id(sample_id):
 
 # ---------- recebe o ID de uma amostra e devolve os respetivos caminhos ----------
 def make_paths(sample_id, lambdas=LAMBDAS):
-    """Creates the output folders of one sample and returns its FiberPaths."""
+    """
+    Creates the output directory tree for a sample and returns its FiberPaths object.
+
+    Args:
+        sample_id (str): Full sample identifier.
+        lambdas (list[str], optional): Cool-Chic lambda values to create subfolders for. Defaults to LAMBDAS.
+
+    Returns:
+        FiberPaths: Dataclass containing the sample's output paths.
+    """
     _validate_sample_id(sample_id)
     p = FiberPaths(
         root=os.path.join(DATA_OUT_DIR, sample_id),
@@ -88,7 +115,20 @@ def make_paths(sample_id, lambdas=LAMBDAS):
     return p
 
 def input_paths(sample_id):
-    """Returns the hologram path (without .mat) and the reference path (with .mat)."""
+    """
+    Returns the input hologram path (without '.mat') and its paired reference path (with '.mat').
+
+    Args:
+        sample_id (str): Full sample identifier.
+
+    Returns:
+        tuple:
+            - hologram_path (str): Path to the hologram file without the '.mat' extension.
+            - ref_path (str): Full path to the paired reference '.mat' file.
+
+    Raises:
+        ValueError: If no reference file was paired for the sample.
+    """
     _validate_sample_id(sample_id)
     category = CATEGORIES[TYPE_OF[sample_id]]
     name = os.path.basename(sample_id)
@@ -98,7 +138,15 @@ def input_paths(sample_id):
     return os.path.join(category.data_dir, name), os.path.join(category.data_dir, ref)
 
 def check_inputs(fibers=None):
-    """Validates selected sample IDs and their hologram/reference files."""
+    """
+    Validates selected sample IDs and verifies that their hologram and reference files exist.
+
+    Args:
+        fibers (iterable[str], optional): Sample IDs to check. Checks allFibers if None.
+
+    Returns:
+        bool: True if all selected samples and files are valid; False otherwise.
+    """
     if not allFibers:
         print(f"No samples found in {DATA_DIR}")
         return False

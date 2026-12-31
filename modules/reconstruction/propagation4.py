@@ -22,13 +22,14 @@ FUNCTION INDEX
 STEP 4 - Propagation
 ---------------------
 loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True)
-    Loads the previously saved order center/radius and the optimal
-    z distance from JSON. Also loads or pads the hologram itself.
- 
-propagationOnZ(holo_filter, x_min, y_min, filenameHolo, onlyOrderPlus1=True)
-    Propagates the hologram along z, computes focus metric,
-    finds optimal plane and plots the focus curve with dual axis.
- 
+    Loads the saved order center/radius and optimal z distance from JSON.
+    Pads the hologram back to full size if onlyOrderPlus1 is True.
+
+propagationOnZ(recParams, holo_filter, roi=None)
+    Propagates the hologram along z, evaluates a focus metric in the ROI
+    (or the full image when roi is None), finds the optimal focus plane,
+    and plots the focus curve.
+
 ============================================================
 '''
 
@@ -41,26 +42,19 @@ propagationOnZ(holo_filter, x_min, y_min, filenameHolo, onlyOrderPlus1=True)
 
 ############################DAR FIX
 def loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True):
-    '''
-    loads the propagation plane that was used in the original reference so that we can compare accuracty the results after the compression
-    also pads the hologram in case it had only the order +1 size        
+    """
+    Loads the optimal propagation plane and order info from JSON, padding the hologram if needed.
 
-    Parameters
-    ----
-    holo_filter : ndarray
-        the hologram in its complex form with the order +1 only
-    filenameHolo : str
-        name of the fiber that the hologram belongs to
-    onlyOrderPlus1 : boolean
-        default = True, if its True it means that the hologram contains only the order plus 1, otherwise its the full hologram but also with the information of the plus 1 order
-    
-    Returns 
-    ----
-    zextr : float
-        propagation plane for the hologram
-    holo_filter : ndarray
-        the full hologram in its complex form, with the information of the order +1 only
-    '''   
+    Args:
+        holo_filter (ndarray): Complex hologram containing the +1 order.
+        filenameHolo (str): Name of the fiber/hologram.
+        onlyOrderPlus1 (bool, optional): If True, pads a cropped +1 order back to full size. Defaults to True.
+
+    Returns:
+        tuple:
+            - zextr (float): Optimal propagation distance (mm) from the reference hologram.
+            - holo_filter (ndarray): Full-size complex hologram with the +1 order placed at its original position.
+    """
     base = procUtils.fiber_output_root(filenameHolo)
     jsonCenterPath = os.path.join(base, "hologram", "Order_info.json")
     
@@ -87,31 +81,17 @@ def loadPropagationInfo(holo_filter, filenameHolo, onlyOrderPlus1=True):
     return zextr, holo_filter
 
 def propagationOnZ(recParams, holo_filter, roi=None):
-    '''
-    it apply propagation on a certain number of z planes to find the plane where the hologram is the most focused
-    also pads the hologram in case it had only the order +1 size                
-    
-    Parameters
-    ----
-    holo_filter : ndarray
-        the hologram in its complex form (with the +1 order isolated)
-    x_min : int
-        starting column of start of box that has the plus one order
-    y_min : int
-        starting row of the start of box that has the plus one order
-    filenameHolo : str
-        name of the fiber that the hologram belongs to
-    onlyOrderPlus1 : boolean
-        default = True, if its True it means that the hologram contains only the order plus 1, otherwise its the full hologram but also with the information of the plus 1 order
-    
+    """
+    Propagates the hologram across z planes to find and plot the optimal focus distance.
 
-    Returns 
-    ----
-    zextr : float
-        propagation plane for the hologram
-    holo_filter : ndarray
-        the full hologram in its complex form, with the information of the order +1 only
-    '''   
+    Args:
+        recParams (ReconstructionParams): Reconstruction parameters (wavelength, dx, mtransv).
+        holo_filter (ndarray): Full-size complex hologram with the +1 order isolated.
+        roi (tuple, optional): Region of interest (rmin, rmax, cmin, cmax) for the focus metric. If None, uses the full image.
+
+    Returns:
+        float: Optimal propagation distance zextr (mm).
+    """
 
     nzpts = 50
     fmetric = np.zeros(nzpts)
@@ -119,7 +99,10 @@ def propagationOnZ(recParams, holo_filter, roi=None):
     # Inicialização
     output = numProp.angular_spectrum(holo_filter, 0, recParams.wavelength, recParams.dx, recParams.dx)
 
-    if roi is not None:
+    if roi is None:
+        rmin, rmax = 0, holo_filter.shape[0]
+        cmin, cmax = 0, holo_filter.shape[1]
+    else:
         rmin, rmax, cmin, cmax = roi
 
     # z em mm

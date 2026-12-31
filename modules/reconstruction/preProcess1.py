@@ -13,17 +13,17 @@ import modules.utils.processUtils as procUtils
 ============================================================
 FUNCTION INDEX
 ============================================================
- 
+
 STEP 1 - Loading & Pre-processing
 ----------------------------------
-loadHolograms(path, pathRef)
+loadHolograms(path=None, pathRef=None)
     Loads the hologram and reference hologram from .mat files.
     Opens a file dialog if paths are None.
- 
-applyPreProcessing(imgHolo, imgHoloRef)
-    Applies pre-processing to both holograms: padding, decimation,
-    contrast subtraction and apodization windowing.
- 
+
+applyPreProcessing(recParams, imgHolo, imgHoloRef, Subtract=False)
+    Applies padding, decimation, optional contrast subtraction,
+    and apodization windowing to both holograms.
+
 ============================================================
 '''
 
@@ -35,28 +35,19 @@ applyPreProcessing(imgHolo, imgHoloRef)
 # 1.1 - File opennig
 # .............................................
 def loadHolograms(path=None, pathRef=None):
-    '''
-    does the loading of the hologram itself and its reference
- 
-    Parameters
-    ----
-    path : str
-        path to the .mat hologram file
-        if None then asks user to choose himself
-    pathRef : str
-        path to the .mat reference hologram file
-        if None then asks user to choose himself
- 
-    Returns
-    ----
-    filenameHolo : str
-        name of the fiber being anylized
-    imgHolo : ndarray
-        raw hologram intensity image as captured by the camera (real-valued)
-    imgHoloRef : ndarray
-        raw reference hologram intensity image as captured by the camera
-        (real-valued)
-    '''
+    """
+    Loads the hologram and reference hologram from .mat files.
+
+    Args:
+        path (str, optional): Path to the hologram .mat file. Opens a dialog if None.
+        pathRef (str, optional): Path to the reference .mat file. Opens a dialog if None.
+
+    Returns:
+        tuple:
+            - filenameHolo (str): Name of the fiber/hologram file.
+            - imgHolo (ndarray): Raw hologram intensity image.
+            - imgHoloRef (ndarray): Raw reference hologram intensity image.
+    """
 
     root = tk.Tk()
     root.withdraw()
@@ -131,30 +122,22 @@ def loadHolograms(path=None, pathRef=None):
 # ........................................................
 
 def applyPreProcessing(recParams, imgHolo, imgHoloRef, Subtract=False):
-    '''
-    takes both holograms and apply pre processing, like padding if needed, and
-    appodization
- 
-    Parameters
-    ----
-    imgHolo : ndarray
-        raw hologram intensity image (real-valued)
-    imgHoloRef : ndarray
-        raw reference hologram intensity image (real-valued)
- 
-    Returns
-    ----
-    u1 : ndarray
-        the hologram after being pre-processed (padded/decimated/apodized),
-        or a contrast hologram if Subtract=True. Still real-valued at
-        this stage;
-    u1r : ndarray
-        the reference hologram after being pre-processed, still real-valued
-        at this stage 
-    procHolo : ndarray
-        the hologram after being pre-processed, before apodization/contrast
+    """
+    Applies pre-processing (padding, decimation, optional subtraction, and apodization) to both holograms.
 
-    '''
+    Args:
+        recParams (ReconstructionParams): Reconstruction parameters (dx, wavelength, etc.).
+        imgHolo (ndarray): Raw hologram intensity image.
+        imgHoloRef (ndarray): Raw reference hologram intensity image.
+        Subtract (bool, optional): If True, subtracts reference to create a contrast hologram. Defaults to False.
+
+    Returns:
+        tuple:
+            - u1 (ndarray): Pre-processed hologram (or contrast hologram), apodized.
+            - u1r (ndarray): Pre-processed reference hologram, apodized.
+            - procHolo (ndarray): Pre-processed hologram before subtraction and apodization.
+    """
+    
     procHolo = procUtils.pre_process(recParams, imgHolo)
     print(procHolo.shape)
     # utils.imageShow(procHolo, 'pre-proc. input field')
@@ -168,7 +151,7 @@ def applyPreProcessing(recParams, imgHolo, imgHoloRef, Subtract=False):
         u1 = procHolo - procRef   
     else:
         # Manter o holograma original
-        u1 = procHolo
+        u1 = procHolo.copy()
 
     #  Referência
     u1r = procRef

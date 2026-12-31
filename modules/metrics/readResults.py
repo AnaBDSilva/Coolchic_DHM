@@ -35,31 +35,24 @@ PATH_MAP = {
 
 #metric = psnr or ssim  
 def constructGraph(fiber_name, metric, dfList, labelList, title, outputName, isAll=False, isCategory=False, numberSamples=""):
-    '''
-    Constructs a graph where one axis is a metric, and the other is the rate (bpp)
- 
-    Parameters
-    ----
-    fiber_name : str
-        name of the fiber, to save the resulting files
-    metric : str
-        which metric was applied
-    dfList : list
-        list of Dataframes, where each dataframe contains the information that is correspondent to one line in the graph \n
-        ex - the first dataframe is the real component information whilst the second one is the imaginary component information
-        (this was made so that can only be at most five lines in one graph)
-    labelList : list 
-        list of strings that are the labels each line should have, needs to be in the same order as the dataframes in the list
-    title : str
-        title for the graph
-    outputName : str
-        name of the output file with the graph
-    isAll : boolean
-        says if its a graph with just a single sample or more than one in one line,
-        impacts mainly the output folder \n
-        if False then its a single sample, so it will be saved in the specific fiber folder
-        else it will be saved in the overal fiber folder 
-    '''
+    """Plot metric quality versus bitrate and save the graph.
+
+    Args:
+        fiber_name (str or list[str]): Sample ID for an individual plot or
+            sample IDs for category/aggregate annotations.
+        metric (str): Metric column, optionally prefixed with 'pda-'.
+        dfList (list[DataFrame]): One rate/metric/lambda dataframe per curve.
+        labelList (list[str]): Legend label for each dataframe.
+        title (str): Plot title.
+        outputName (str): Output image filename.
+        isAll (bool): Save under RESULTS_DIR/graphs_of_results when True.
+        isCategory (bool): Save under the category output folder when True
+            and isAll is False.
+        numberSamples (int or str): Sample-count text for aggregate annotations.
+
+    The figure is saved to the directory selected by isAll/isCategory and
+    displayed.
+    """
     path = ""
     info = ""
 
@@ -133,6 +126,13 @@ def constructGraph(fiber_name, metric, dfList, labelList, title, outputName, isA
 
 #ainda não tem forma de fazer o ssim, porque está se a usar o psnr calculado do cool chic
 def getRDGraphsReIm(fiberList, metrics=['psnr']):
+    """Plot Cool-Chic rate-distortion data for real and imaginary components.
+
+    Args:
+        fiberList (iterable[str]): Sample IDs to plot.
+        metrics (iterable[str]): Metric names requested for the plots. The
+            current component statistics provide PSNR.
+    """
     for fiberOpt in fiberList:
         dfList = []
         labelList = []
@@ -150,6 +150,12 @@ def getRDGraphsReIm(fiberList, metrics=['psnr']):
             constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Comparison ({metricOpt}): Real vs. Imaginary Matrix', f"resultsGraphReIm_{metricOpt}.png")
 
 def getRDGraphComplex(fiberList, metrics=metricList):
+    """Plot rate-distortion curves for reconstructed complex holograms.
+
+    Args:
+        fiberList (iterable[str]): Sample IDs to plot.
+        metrics (iterable[str]): Metrics to plot: PSNR or SSIM.
+    """
     labelList = ['Complex Hologram']
 
     for fiberOpt in fiberList:
@@ -171,6 +177,17 @@ def getRDGraphComplex(fiberList, metrics=metricList):
             constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Rate-Distortion Curve {metricOpt}: Complex Hologram', f"resultsGraphComplex_{metricOpt}.png")
 
 def getRDGraphPhase(fiberList, phaseType, metrics, outputFilename, isAll=False, isCategory=False, isPhaseWrapped=False):    
+    """Plot phase fidelity versus bitrate for each requested sample.
+
+    Args:
+        fiberList (iterable[str]): Sample IDs to plot.
+        phaseType (str): Display label, typically 'Wrapped' or 'Unwrapped'.
+        metrics (iterable[str]): Phase metrics to calculate and plot.
+        outputFilename (str): Basename of the phase arrays to load.
+        isAll (bool): Save the graph in the aggregate-results directory.
+        isCategory (bool): Save it in the category-results directory.
+        isPhaseWrapped (bool): Select the wrapped or unwrapped phase data.
+    """
     labelList = ['Phase ' + phaseType]
 
     for fiberOpt in fiberList:
@@ -186,6 +203,17 @@ def getRDGraphPhase(fiberList, phaseType, metrics, outputFilename, isAll=False, 
             constructGraph(fiberOpt, metricOpt, dfList, labelList, f'{phaseType} phase fidelity vs. bitrate ({metricOpt.upper()})', f"resultsGraph_{metricOpt}_{outputFilename}.png", isAll=isAll, isCategory=isCategory)
 
 def getRDGraphPhaseAll(fiberList, phaseType, metrics, outputFilename, isAll=True, isCategory=False, isPhaseWrapped=False):    
+    """Aggregate phase metrics by lambda and save summary graphs and JSON.
+
+    Args:
+        fiberList (iterable[str]): Sample IDs included in the aggregate.
+        phaseType (str): Display label, typically 'Wrapped' or 'Unwrapped'.
+        metrics (iterable[str]): Phase metrics to calculate and aggregate.
+        outputFilename (str): Basename of the phase arrays to load.
+        isAll (bool): Select aggregate-results output handling.
+        isCategory (bool): Label and name the output as a category aggregate.
+        isPhaseWrapped (bool): Select the wrapped or unwrapped phase data.
+    """
     for metricOpt in metrics:
         dfList = []
 
@@ -218,6 +246,14 @@ def getRDGraphPhaseAll(fiberList, phaseType, metrics, outputFilename, isAll=True
 
 
 def getRDGraphComplexAll(allFibers, metrics=metricList, isCategory=False, isAll=True):
+    """Aggregate complex-hologram metrics by lambda and save graphs and JSON.
+
+    Args:
+        allFibers (iterable[str]): Sample IDs included in the aggregate.
+        metrics (iterable[str]): Metrics to calculate: PSNR or SSIM.
+        isCategory (bool): Label and name the output as a category aggregate.
+        isAll (bool): Select aggregate-results output handling.
+    """
     output_dir = os.path.join(RESULTS_DIR, "numbers_of_results")
     for metric in metrics:
         df_mediaTotal, _ = getAllFibersDataComplex(allFibers, metric)
@@ -241,7 +277,16 @@ def getRDGraphComplexAll(allFibers, metrics=metricList, isCategory=False, isAll=
         constructGraph(allFibers, metric, dfList, labelList, f'Rate-Distortion Curve {metric}: Complex Hologram, All Samples', outputName, isAll=isAll, isCategory=isCategory, numberSamples=sampleNum)
 
 #fazer os plots para o poster
-def getRDGraphCombined(df_holo, df_phase, df_pda, metrics=metricList, isAll=False):
+def getRDGraphCombined(df_holo, df_phase, df_pda, metrics=metricList, isAll=True):
+    """Plot precomputed complex, unwrapped-phase, and wrapped-PDA data.
+
+    Args:
+        df_holo (DataFrame): Complex-hologram metric data.
+        df_phase (DataFrame): Unwrapped-phase metric data.
+        df_pda (DataFrame): Wrapped-phase PDA metric data.
+        metrics (iterable[str]): Metrics to plot, normally PSNR and SSIM.
+        isAll (bool): Save the aggregate comparison under RESULTS_DIR.
+    """
     for metric in metrics:
         if metric == 'psnr':
             metricName = 'PSNR'
@@ -265,6 +310,16 @@ def getRDGraphCombined(df_holo, df_phase, df_pda, metrics=metricList, isAll=Fals
 
 #faz um gráfico com as das métricas aplicadas à fase wrapped
 def getRDGraphPDACombined(fiber_name, df_pda_psnr, df_pda_ssim, output_dir):
+    """Plot wrapped-phase PDA-PSNR and PDA-SSIM with separate y-axes.
+
+    Args:
+        fiber_name (str): Sample name (not currently used in the plotted labels or filename).
+        df_pda_psnr (DataFrame): PDA-PSNR data with rate and psnr columns.
+        df_pda_ssim (DataFrame): PDA-SSIM data with rate and ssim columns.
+        output_dir (str): Directory where the combined PNG is saved.
+
+    Saves the figure as resultsGraph_PDA_combined.png and displays it.
+    """
     fig, ax1 = plt.subplots(figsize=(10, 6))
 
     color1 = 'green'
@@ -296,6 +351,15 @@ def getRDGraphPDACombined(fiber_name, df_pda_psnr, df_pda_ssim, output_dir):
 ########################################################################################################################################################################
 
 def getStatsCoolChic(base_dir):
+    """Read real and imaginary encoder statistics from lambda subfolders.
+
+    Args:
+        base_dir (str): Cool-Chic output directory containing lmbda_* folders.
+
+    Returns:
+        tuple: (real DataFrame, imaginary DataFrame), each sorted by bitrate
+        and containing rate, PSNR, and lambda columns.
+    """
     data_real = {'rate': [], 'psnr': [], 'lmbda': []}
     data_imag = {'rate': [], 'psnr': [], 'lmbda': []}
 
@@ -326,6 +390,16 @@ def getStatsCoolChic(base_dir):
     return df_real, df_imag
 
 def getStatsCCComplex(base_dir):
+    """Combine real/imaginary Cool-Chic PSNR statistics into complex PSNR.
+
+    Args:
+        base_dir (str): Cool-Chic output directory containing lambda folders.
+
+    Returns:
+        DataFrame: Combined bitrate, PSNR, and lambda values sorted by bitrate.
+            Assumes 8-bit component PSNR data and combines five rows from each
+            component dataframe by row position.
+    """
     df_r, df_i = getStatsCoolChic(base_dir)
     data_complex = {'rate': [], 'psnr': [], 'lmbda': []}
     MAX_VAL = 255
@@ -348,11 +422,17 @@ def getStatsCCComplex(base_dir):
     return df_complex
 
 def get_complex_ssim_quantized(orig_real, orig_imag, recon_real, recon_imag):
-    '''
-    computes a single SSIM score for the complex hologram by treating
-    real and imaginary parts as two channels of one joint signal.
-    assumes both original and reconstructed are on the same 8-bit quantized scale.
-    '''
+    """Compute one SSIM score for real/imaginary data stacked as two channels.
+
+    Args:
+        orig_real (ndarray): Original real component on the 8-bit scale.
+        orig_imag (ndarray): Original imaginary component on the 8-bit scale.
+        recon_real (ndarray): Reconstructed real component on the same scale.
+        recon_imag (ndarray): Reconstructed imaginary component on the same scale.
+
+    Returns:
+        float: Multichannel SSIM with data_range=255.
+    """
     orig_stack = np.stack([orig_real, orig_imag], axis=-1).astype(np.float64)
     recon_stack = np.stack([recon_real, recon_imag], axis=-1).astype(np.float64)
 
@@ -360,6 +440,17 @@ def get_complex_ssim_quantized(orig_real, orig_imag, recon_real, recon_imag):
     return ssim(orig_stack, recon_stack, data_range=data_range, channel_axis=-1)
 
 def load_decoded_quantized(l_dir, filename="holo_order", bits=8):
+    """Load decoded real and imaginary PPM images as grayscale arrays.
+
+    Args:
+        l_dir (str): Lambda output directory containing decoded PPM files.
+        filename (str): Shared filename prefix.
+        bits (int): Bit depth encoded in each PPM filename.
+
+    Returns:
+        tuple: (real array, imaginary array), using the first channel if the
+        PPM image is returned with multiple channels.
+    """
     path_r = os.path.join(l_dir, f"{filename}_real_{bits}bits_decomp.ppm")
     path_i = os.path.join(l_dir, f"{filename}_imag_{bits}bits_decomp.ppm")
 
@@ -374,6 +465,19 @@ def load_decoded_quantized(l_dir, filename="holo_order", bits=8):
     return img_real, img_imag
 
 def getStatsCCComplexSSIM(base_dir, hologram_dir):
+    """Calculate complex-hologram SSIM for each lambda with decoded images.
+
+    Original and decoded real/imaginary components are compared jointly as
+    two-channel, 8-bit quantized images.
+
+    Args:
+        base_dir (str): Cool-Chic output directory containing lambda folders.
+        hologram_dir (str): Directory containing the original 8-bit component
+            PNGs.
+
+    Returns:
+        DataFrame: SSIM, total bitrate, and lambda rows sorted by bitrate.
+    """
     df_r, df_i = getStatsCoolChic(base_dir)  
 
     orig_real = cv2.imread(os.path.join(hologram_dir, "holo_order_real_8bits.png"), cv2.IMREAD_UNCHANGED)
@@ -410,6 +514,18 @@ def getStatsCCComplexSSIM(base_dir, hologram_dir):
     return pd.DataFrame(data).sort_values(by='rate')
 
 def getAllFibersDataComplex(allFibers, metric='psnr'):
+    """Combine complex-hologram metric data across samples.
+
+    Args:
+        allFibers (iterable[str]): Sample IDs to process.
+        metric (str): Metric to calculate: 'psnr' or 'ssim'.
+
+    Returns:
+        tuple: (mean-by-lambda DataFrame, concatenated per-sample DataFrame).
+
+    Raises:
+        ValueError: If metric is not 'psnr' or 'ssim'.
+    """
     script_dir = os.path.dirname(os.path.abspath(__file__))
     base_root = os.path.dirname(script_dir)
 

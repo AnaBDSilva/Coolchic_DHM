@@ -29,6 +29,14 @@ pi_val = np.pi
 
 #garante que está entre -pi e pi
 def wrap(mt):
+    """Wrap phase values into the interval [-pi, pi).
+
+    Args:
+        mt (ndarray): Phase value or array of phase values in radians.
+
+    Returns:
+        ndarray: Wrapped phase values.
+    """
     aux = np.mod((mt + pi_val), 2*pi_val)
     res = aux - pi_val
 
@@ -37,12 +45,30 @@ def wrap(mt):
 # Diferença circular mínima
 #devolve a diferença mais pequena quando circular
 def scd(mt1, mt2):
+    """Compute the signed shortest circular difference between two phases.
+
+    Args:
+        mt1 (ndarray): First phase value or array in radians.
+        mt2 (ndarray): Second phase value or array in radians.
+
+    Returns:
+        ndarray: Wrapped difference mt1 - mt2 in [-pi, pi).
+    """
     res = wrap(mt1 - mt2)
 
     return res
 
 # Erro quadrático médio circular
 def cmse(mt1, mt2):
+    """Compute mean squared circular error between phase arrays.
+
+    Args:
+        mt1 (ndarray): First phase array in radians.
+        mt2 (ndarray): Second phase array in radians.
+
+    Returns:
+        float: Mean squared shortest wrapped phase difference.
+    """
     sq = np.square(scd(mt1, mt2))
     res = np.mean(sq)
 
@@ -50,6 +76,17 @@ def cmse(mt1, mt2):
 
 # PSNR circular
 def cpsnr(mt1, mt2, bits):
+    """Compute circular PSNR using the selected integer intensity range.
+
+    Args:
+        mt1 (ndarray): Reference phase array in radians.
+        mt2 (ndarray): Compared phase array in radians.
+        bits (int): Supported range selector: 8 or 16 bits.
+
+    Returns:
+        float: 10*log10(peak_value / circular_mse), where peak_value is 255
+        for 8 bits or 65535 for 16 bits.
+    """
     if bits == 8:
         max = 255
     elif bits == 16:
@@ -62,6 +99,15 @@ def cpsnr(mt1, mt2, bits):
 
 #normaliza uma distribuição de uma fase
 def pda_1(ph1, c=0):
+    """Center and wrap a phase distribution, applying the PDA half-cycle rule.
+
+    Args:
+        ph1 (ndarray): Phase array in radians.
+        c (float): Additional phase offset in radians.
+
+    Returns:
+        ndarray: Normalized phase array wrapped to [-pi, pi).
+    """
     aux = ph1 - np.mean(ph1)
     ph1_res = wrap(aux)
 
@@ -78,6 +124,15 @@ def pda_1(ph1, c=0):
 
 #faz o shift do 2(comprimido) para o 1(original)
 def pda_2(ph1, ph2):
+    """Normalize two phases and align the second to the first by circular mean.
+
+    Args:
+        ph1 (ndarray): Reference phase array in radians.
+        ph2 (ndarray): Compared phase array in radians.
+
+    Returns:
+        tuple: (aligned ph2, normalized ph1), both wrapped to [-pi, pi).
+    """
     ph1_norm = pda_1(ph1)
     ph2_norm = pda_1(ph2)
     aux = ph2_norm + np.mean(scd(ph1_norm, ph2_norm))
@@ -87,6 +142,19 @@ def pda_2(ph1, ph2):
     return res, ph1_norm
 
 def phase_psnr(ph1, ph2, is_wrapped=True):
+    """Compute PSNR from the direct mean squared error of two phase arrays.
+
+    The peak range is 2*pi when is_wrapped is true; otherwise it is the
+    range of ph1.
+
+    Args:
+        ph1 (ndarray): Reference array.
+        ph2 (ndarray): Compared array.
+        is_wrapped (bool): Selects the peak range used in the PSNR formula.
+
+    Returns:
+        float: PSNR in dB.
+    """
     ph1 = ph1.astype(np.float64)
     ph2 = ph2.astype(np.float64)
     
@@ -103,6 +171,16 @@ def phase_psnr(ph1, ph2, is_wrapped=True):
 # ph1 -> fase wrapped antes de comprimir (depois do pda_1)
 # ph2 -> fase wrapped depois de comprimir (depois do pda_2)
 def pda_psnr(ph1, ph2, isWrapped=True):
+    """Compute PDA-PSNR after phase alignment and cosine/sine encoding.
+
+    Args:
+        ph1 (ndarray): Reference phase array in radians.
+        ph2 (ndarray): Compared phase array in radians.
+        isWrapped (bool): Selects the data range for component PSNR values.
+
+    Returns:
+        float: Root-mean-square of the cosine and sine component PSNR values.
+    """
     ph2_norm, ph1_norm = pda_2(ph1, ph2)
 
     #separar cada uma em real e imaginário
@@ -122,6 +200,19 @@ def pda_psnr(ph1, ph2, isWrapped=True):
     return res
 
 def pda_ssim(ph1, ph2, isWrapped):
+    """Compute PDA-SSIM after aligning the compared phase to the reference.
+
+    Wrapped phases are compared as cosine and sine components; unwrapped
+    phases are compared directly after PDA normalization.
+
+    Args:
+        ph1 (ndarray): Reference phase array in radians.
+        ph2 (ndarray): Compared phase array in radians.
+        isWrapped (bool): Selects wrapped or unwrapped comparison.
+
+    Returns:
+        float: SSIM score, averaged over cosine and sine for wrapped phases.
+    """
     ph2_norm, ph1_norm = pda_2(ph1, ph2)
 
     if isWrapped:
@@ -151,6 +242,17 @@ def pda_ssim(ph1, ph2, isWrapped):
 ########################################################################################################################################################################
 
 def get_metric_fiber(fiber_name, outputFilename, isPhaseWrapped, metric='psnr'):
+    """Load per-lambda phase metric values for one sample.
+
+    Args:
+        fiber_name (str): Full sample ID used to locate its outputs.
+        outputFilename (str): Phase array basename, such as Phase_Wrapped.
+        isPhaseWrapped (bool): Whether the stored phase is wrapped.
+        metric (str): Metric to calculate: 'psnr' or 'ssim'.
+
+    Returns:
+        DataFrame: Rows with bitrate, metric value, and lambda, sorted by rate.
+    """
     script_dir = os.path.dirname(os.path.abspath(__file__))
     paths = make_paths(fiber_name)
     compressed_dir = os.path.join(paths.root, "coolchic")
@@ -193,6 +295,17 @@ def get_metric_fiber(fiber_name, outputFilename, isPhaseWrapped, metric='psnr'):
     return df_data
 
 def getAllFibersPhaseMetric(allFibers, isPhaseWrapped, metric='psnr'):
+    """Aggregate a phase metric across samples, grouped by lambda.
+
+    Args:
+        allFibers (iterable[str]): Sample IDs to process.
+        isPhaseWrapped (bool): Whether the stored phase is wrapped.
+        metric (str): Metric to calculate: 'psnr' or 'ssim'.
+
+    Returns:
+        tuple: (mean-by-lambda DataFrame, per-sample DataFrame), or None if
+        no sample contains metric data.
+    """
     if isPhaseWrapped:
         outputFilename = "Phase_Wrapped"
     else:
@@ -221,6 +334,14 @@ def getAllFibersPhaseMetric(allFibers, isPhaseWrapped, metric='psnr'):
 ########################################################################################################################################################################
 
 def applyCorrelationMetrics(base_dir=None, output_dir=None):
+    """Compute Pearson and Spearman correlations between saved metric sets.
+
+    Args:
+        base_dir (str, optional): Directory containing the metric JSON files.
+            Defaults to RESULTS_DIR/numbers_of_results.
+        output_dir (str, optional): Directory for correlation JSON files.
+            Defaults to DataOut/correlation_metrics when using the default base_dir.
+    """
     if base_dir is None:
         script_dir = os.path.dirname(os.path.abspath(__file__))
         base_dir = os.path.join(RESULTS_DIR, "numbers_of_results")
@@ -258,6 +379,16 @@ def applyCorrelationMetrics(base_dir=None, output_dir=None):
         procUtils.save_json(correlationPath, correlation_data)
 
 def loadAllMetricsJson(filepath, metric, element):
+    """Load a metric summary JSON and index its values by lambda.
+
+    Args:
+        filepath (str): Path to a JSON summary containing lambda values.
+        metric (str): Metric suffix added to each data column.
+        element (str): Data-element suffix added to each data column.
+
+    Returns:
+        DataFrame: Metric columns indexed by rounded floating-point lambda.
+    """
     df = pd.read_json(filepath)
     
     #garantir que os lambda estao todos no mesmo formato

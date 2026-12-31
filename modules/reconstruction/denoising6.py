@@ -1,5 +1,5 @@
 #%% Hologram Reconstruction Routine for Lloyd Mirror Common Path DHM
-import os, time, re
+import os
 
 import importlib
 from pyDHM import utils
@@ -8,44 +8,27 @@ from pyDHM import numProp
 importlib.reload(numProp)
 
 from skimage.restoration import denoise_nl_means
-import skimage as ski
 
-from matplotlib.ticker import MultipleLocator
 from matplotlib import pyplot as plt
-
-# Interactive file importing
-import tkinter as tk
-from tkinter import filedialog
-from scipy.io import loadmat
-
-from functools import partial
 
 import cv2
 import numpy as np
-
-from modules.utils.recState import ReconstructionParams, ReconstructionState
-from modules.utils.roi import applyStandartROI
-from modules.utils.segmentation import (segment_fiber_grabcut_seeds, segment_fiber_grabcut,
-                                  select_region_mask, pad_for_segmentation, unpad_from_segmentation)
-import modules.utils.orderDetect as aod
-import modules.utils.compUtils as cd
-import modules.utils.processUtils as procUtils
 
 '''
 ============================================================
 FUNCTION INDEX
 ============================================================
- 
+
 STEP 6 - Phase Denoising
 -------------------------
 phaseDenoising(phase_corr, opt=1)
-    Denoises the phase map using either non-local means (opt=1)
-    or bilateral filter (opt=2).
- 
-showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, lambda_now=None, applyCoolChic=False)
-    Displays denoised OPD as both 3D surface and 2D map side by side.
-    Saves the figure to the appropriate folder.
- 
+    Denoises the phase map using non-local means (opt=1) or a
+    bilateral filter (opt=2).
+
+showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, filepath)
+    Plots the denoised OPD as a 3D surface and 2D map side by side
+    and saves the figure to filepath.
+
 ============================================================
 '''
 
@@ -62,18 +45,16 @@ def phaseDenoising(phase_corr, opt=1):
     denoises the plane-corrected phase map using either non-local means
     (opt=1) or a bilateral filter (opt=2)
  
-    Parameters
-    ----
-    phase_corr : ndarray
-        plane-corrected phase difference map
-    opt : int
-        default = 1, denoising method to use: 1 = non-local means,
-        2 = bilateral filter
+    Args:
+        phase_corr : ndarray
+            plane-corrected phase difference map
+        opt : int
+            default = 1, denoising method to use: 1 = non-local means,
+            2 = bilateral filter
  
-    Returns
-    ----
-    phase_denoised : ndarray
-        denoised phase map
+    Returns:
+        phase_denoised : ndarray
+            denoised phase map
     '''
 
     
@@ -103,29 +84,24 @@ def showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, fi
     plots the denoised OPD as a 3D surface and a 2D map side by side, and
     saves the resulting figure to disk
  
-    Parameters
-    ----
-    phase_denoised : ndarray
-        denoised phase map, from phaseDenoising
-    factor_k0 : float
-        conversion factor from phase (rad) to optical path difference (µm),
-        from showPhaseUnwrapRes
-    X : ndarray
-        meshgrid used for the 3D surface plot, from showPhaseUnwrapRes
-    Y : ndarray
-        meshgrid used for the 3D surface plot, from showPhaseUnwrapRes
-    xxc : ndarray
-        x spatial coordinates (µm) used for the 2D map
-    yyc : ndarray
-        y spatial coordinates (µm) used for the 2D map
-    filenameHolo : str
-        name of the fiber that the hologram belongs to
-    lambda_now : str
-        default = None, indicates the lambda parameter used in the
-        compression, only relevant when applyCoolChic is True
-    applyCoolChic : boolean
-        default = False, changes the save folder to the coolchic results
-        folder for the given lambda_now
+    Parameters:
+        phase_denoised : ndarray
+            denoised phase map, from phaseDenoising
+        factor_k0 : float
+            conversion factor from phase (rad) to optical path difference (µm),
+            from showPhaseUnwrapRes
+        X : ndarray
+            meshgrid used for the 3D surface plot, from showPhaseUnwrapRes
+        Y : ndarray
+            meshgrid used for the 3D surface plot, from showPhaseUnwrapRes
+        xxc : ndarray
+            x spatial coordinates (µm) used for the 2D map
+        yyc : ndarray
+            y spatial coordinates (µm) used for the 2D map
+        filenameHolo : str
+            name of the fiber that the hologram belongs to
+        filepath : str
+            Directory where the resulting figure is saved.
     '''
 
     optThickness = phase_denoised * factor_k0

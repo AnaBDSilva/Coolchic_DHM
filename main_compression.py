@@ -31,7 +31,7 @@ from modules.utils.roi import select_roi_opencv
 lambdas = LAMBDAS
 BITS = 8
 ROI_KEYS = ("rmin", "rmax", "cmin", "cmax")
-ROI_STANDARD = os.path.join(ROI_DIR, "ROI_measure.json")   # standart roi size
+ROI_STANDARD = os.path.join(ROI_DIR, "ROI_measure.json")   # tamanho padrão do ROI
 
 recParams = ReconstructionParams(
     wavelength=632.8e-9,
@@ -44,22 +44,22 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     _, imgHolo, imgHoloRef = loadHolograms(holo_path, ref_path)
     u1, u1r, procHolo = applyPreProcessing(recParams, imgHolo, imgHoloRef)
 
-    #selecionar a ordem +1 e descartar o que é desnecessário
+    # Selecionar a ordem +1 e descartar o que não é necessário
     ft_holo, holo_filter, ref_filter, infoOrder1, masked = autoOrderSelect(recParams, u1, u1r)
 
-    #o coolchic demora e pode até não conseguir processar imagens grandes
-    #para resolver podemos aplicar o processo apenas na ordem sozinha
+    # O Cool-Chic pode demorar ou não conseguir processar imagens grandes.
+    # Para contornar isso, podemos aplicar o processo apenas à ordem isolada.
     if onlyOrderPlus1:
         onlyOrder, x_min, y_min = aod.get_center_plus1_only(masked, [infoOrder1["orderCentery"], infoOrder1["orderCenterx"]], infoOrder1["circleRadius"])
         holo_filter = onlyOrder
 
-    #Salvar o ref filter e as informações do centro da ordem
+    # Guardar o filtro de referência e as informações do centro da ordem
     filepath = os.path.join(paths.hologram, "Order_ref_filter.npy")
     np.save(filepath, ref_filter)
 
     procUtils.save_json(os.path.join(paths.hologram, "Order_info.json"), infoOrder1)
 
-    #opcional - mostrar os hologramas
+    # Opcional: mostrar os hologramas
     showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, u1r, u1)
 
     '''
@@ -88,10 +88,10 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     procUtils.save_json(jsonPath, info)
     '''
 
-    #salvar o holograma bruto so com a ordem +1 para a análise
+    # Guardar o holograma bruto apenas com a ordem +1 para análise
     np.save(os.path.join(paths.hologram, "Order_holo_filter.npy"), holo_filter)
 
-    #se for so a ordem sozinha, fazer padding
+    # Se estiver apenas a ordem isolada, adicionar preenchimento
     if onlyOrderPlus1:
         holo_filter = aod.pad_with_zeros(holo_filter, 2600, y_min, x_min)
 
@@ -99,70 +99,70 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
     intensity0 = utils.intensity(output0, False)
     roi = select_roi_opencv(intensity0)
 
-    #realizar a propagação em varios planos z para encontrar o melhor
+    # Realizar a propagação em vários planos z para encontrar o melhor
     zextr, holo_filter, intensity = propagationOnZ(recParams, holo_filter, roi)
 
     filepath = os.path.join(paths.reference, "Order_prop_z.json")
     procUtils.save_json(filepath, {"zextr": float(zextr)})
 
-    # salvar as intensidades de cada holograma para poder selecionar mais tarde para retirar o ROI standart 
-    filepathROI = os.path.join(ROI_DIR, "intensity", f"{paths.name}_intensity.npy")
+    # Guardar as intensidades de cada holograma para selecionar mais tarde o ROI padrão
+    filepathROI = os.path.join(ROI_DIR, "intensity", paths.intensity_filename)
     np.save(filepathROI, intensity)
 
     roi_info_path = os.path.join(paths.reference, "Order_ROI_Location.json")
 
-    #refocagem no plano otimo z e separação em fase e amplitude
+    # Refocar no plano z ótimo e separar a fase da amplitude
     phase, intensity, phase_ref, ref_intensity, info = refocusOptPlaneChooseROI(
         recParams, holo_filter, zextr, ref_filter=ref_filter
     )
     procUtils.save_json(roi_info_path, info)
 
-    #se for para salvar os dados fazer aqui, e por para devolver da função acima
-    #salvar os limites do recorte para aplicar o mesmo na compressão
+    # Se for para guardar os dados, fazê-lo aqui e devolvê-los pela função acima
+    # Guardar os limites do recorte para aplicar o mesmo na compressão
     #procUtils.save_json(roi_info_path, {"rmin": float(rmin), "rmax": float(rmax),
     #                            "cmin": float(cmin), "cmax": float(cmax)})
 
     #if applyCoolChic:
     #    filepath = os.path.join(base, "coolchic", f"lmbda_{lambda_now}")
     
-    #salvar a amplitude e a fase para possivel análise
+    # Guardar a amplitude e a fase para análise posterior
     np.save(os.path.join(paths.hologram, "Amplitude.npy"), intensity)
     np.save(os.path.join(paths.hologram, "Phase.npy"), phase)
 
-    #opcional - mostrar a fase e a intensidade
+    # Opcional: mostrar a fase e a intensidade
     xxc, yyc = showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity)
 
-    #fazer o phase unwrapping
+    # Desenrolar a fase
     unwrp_phase_og, unwrp_phase, phase_dif = phaseUnwrapping(phase, phase_ref)
 
     #if applyCoolChic:
-    #    #arranjar este caminho que esta broken
+    #    # Corrigir este caminho, que está quebrado
     #    filepath = os.path.join(procUtils.fiber_output_root(filenameHolo), "coolchic", f"lmbda_{lambda_now}", "phase")    
     #else:
         
-    #salvar a amplitude e a fase para possivel análise
+    # Guardar a amplitude e a fase para análise posterior
     np.save(os.path.join(paths.reference, "Phase_Wrapped.npy"), phase)
     np.save(os.path.join(paths.reference, "Phase_Unwrapped.npy"), unwrp_phase_og)
     np.save(os.path.join(paths.reference, "Phase_Unwrapped_Gaussian.npy"), unwrp_phase)
     np.save(os.path.join(paths.reference, "Phase_Unwrapped_Diff.npy"), phase_dif)
 
-    #corrigir o plano e depois segmentar
+    # Corrigir o plano e depois segmentar
     phase_corr = planeCorrection(phase_dif, paths.reference, False)
     mask_bg    = grabcutSegmentation(phase_corr, paths.reference, False)
     mask_fiber = 1 - mask_bg
 
     #qm.runQuantMethods(recParams, phase_corr, mask_fiber, filenameHolo)
 
-    #opcional - mostrar a diferença corrigida
+    # Opcional: mostrar a diferença corrigida
     showCorrectedDifference(phase_dif, phase_corr, xxc, yyc)
 
     factor_k0, X, Y = showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr)
 
     phase_denoised = phaseDenoising(phase_corr)
-    qm.runQuantMethods(recParams, phase_denoised, mask_fiber, paths.name, tag="denoised")
+    qm.runQuantMethods(recParams, phase_denoised, mask_fiber, paths.id, tag="denoised")
 
     #if applyCoolChic:
-    #    # corrigir a pasta para guardar
+    #    # Corrigir a pasta de destino
     #    baseCoolChic = procUtils.fiber_output_root(filenameHolo)
     #    filepath = os.path.join(baseCoolChic, "coolchic", f"lmbda_{lambda_now}", "3D")
     #else:
@@ -171,22 +171,22 @@ def numericalReconstructionAuto(holo_path, ref_path, paths, onlyOrderPlus1=False
 
 
 def numericalReconstructionAuto_CoolChic(paths, lmbda):
-    #ir buscar o holograma que correu sem compressão
+    # Carregar o holograma que foi processado sem compressão
     filepath = os.path.join(paths.hologram, "Order_holo_filter.npy")
     holo_filter = np.load(filepath)
 
-    #normalizar, comprimir, descomprimir e desnormalizar
-    holo_filter, holo_real, holo_imag, info = runCoolChic(holo_filter, paths.name, lmbda)
+    # Normalizar, comprimir, descomprimir e desnormalizar
+    holo_filter, holo_real, holo_imag, info = runCoolChic(holo_filter, paths.id, lmbda)
 
-    #salvar o holograma bruto so com a ordem +1 para a compressão
+    # Guardar o holograma bruto apenas com a ordem +1 para compressão
     cv2.imwrite(f"{paths.hologram}/Order_real_{BITS}bits.png", holo_real)
     cv2.imwrite(f"{paths.hologram}/Order_imag_{BITS}bits.png", holo_imag)
     
     jsonPath = os.path.join(paths.hologram, "Order_Min_Max.json")
     procUtils.save_json(jsonPath, info)
 
-    #usar o mesmo z da referência
-    zextr, holo_filter = loadPropagationInfo(holo_filter, paths.name, True)
+    # Usar o mesmo valor de z da referência
+    zextr, holo_filter = loadPropagationInfo(holo_filter, paths.id, True)
 
     ref_path = os.path.join(paths.hologram, "Order_ref_filter.npy")
     ref_filter = np.load(ref_path)
@@ -229,16 +229,21 @@ def runCoolChic(fiberGroup):
 '''
             
 ########################################################################################################################################################################
-## Run                                                                                                                                                                ##
+## Execução                                                                                                                                                           ##
 ########################################################################################################################################################################
 
-fibersA = FIBERS["FiberA"]
-fibersB = FIBERS["FiberB"]
+'''
+# Executar uma amostra específica
+samples = ["Fibras_glicerina/FiberA_glicerina/FiberA_3"]
 
-check_inputs()
+# Executar todas as amostras de uma pasta
+# samples = FIBERS["Fibers/ObjetivaMicro10x/Pinus"]
 
-#getMetricsHoloComplex(allFibers, isCategory=True, isAll=True)
-#getMetricsPhase(allFibers, isCategory=True, isAll=True)
-#getMetricsCombined(allFibers)
+# Executar todas as amostras encontradas por scan_layout
+# samples = allFibers
+'''
 
-#runReconstruction([fibersA[4]])
+samples = ["Fibras_glicerina/FiberA_glicerina/FiberA_3"]
+
+if check_inputs(samples):
+    runReconstruction(samples)

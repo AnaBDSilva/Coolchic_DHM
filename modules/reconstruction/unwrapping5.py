@@ -20,41 +20,51 @@ from modules.utils.roi import select_roi_opencv, applyStandartROI
 ============================================================
 FUNCTION INDEX
 ============================================================
- 
+
 STEP 5 - Phase Unwrapping & Background Correction
 ---------------------------------------------------
-refocusOptPlaneChooseROI(holo_filter, zextr, filenameHolo, ref_filter, applyCoolChic)
-    Refocuses to optimal plane, selects ROI, extracts phase and
-    intensity for hologram and reference, saves amplitude and phase.
- 
-showIntensityPhase(phase, intensity, phase_ref, ref_intensity)
-    Displays intensity and phase of hologram and reference
-    in a 2x2 subplot with spatial coordinates. Returns the spatial
-    coordinates used for the plots.
- 
-phaseUnwrapping(phase, phase_ref, filenameHolo)
-    Unwraps phase of hologram and reference, applies Gaussian
-    smoothing and computes phase difference. Saves all results.
- 
-grabcutSegmentation(phase_dif, filenameHolo)
-    Segments fiber from background using GrabCut algorithm.
-    Displays fiber and background masks. Returns the background mask.
- 
+refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref_path=None, roi_info=None, roiStandart=True)
+    Refocuses hologram and reference to the optimal plane, selects or
+    reuses an ROI, and extracts phase and intensity for both. Requires
+    ref_path when ref_filter is not supplied.
+
+showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity)
+    Displays hologram and reference intensity/phase in a 2x2 subplot
+    and returns the spatial coordinates (µm).
+
+phaseUnwrapping(phase, phase_ref)
+    Unwraps hologram and reference phase, applies Gaussian smoothing,
+    and returns the raw unwrapped phase, smoothed phase, and difference.
+
+_load_or_create_mask(name, image, ref_dir, applyCoolChic, create_fn)
+    Creates and saves a mask on the reference run, or loads it from
+    disk when applyCoolChic is True.
+
+_show_plane_check(phase_dif, phase_corr, coarse_fiber)
+    Plots before/after plane correction alongside the corrected background
+    to visually verify flatness.
+
+planeCorrection(phase_dif, ref_dir, applyCoolChic, show=None)
+    Selects/loads a coarse fiber mask, fits a plane to the background,
+    and subtracts it from the phase difference map.
+
+grabcutSegmentation(phase_corr, ref_dir, applyCoolChic)
+    Runs GrabCut on the plane-corrected phase map (or loads the saved
+    mask) and returns the binary background mask.
+
 createAjdustedPlane(phase_dif, mask_bg)
-    Fits a plane to the background pixels using least squares.
- 
+    Fits a plane (z = a*x + b*y + c) to background pixels via least squares.
+
 applyPlane(phase_dif, a, b, c)
     Subtracts the fitted plane from the full phase map.
- 
+
 showCorrectedDifference(phase_dif, phase_corr, xxc, yyc)
-    Displays original and plane-corrected phase difference
-    side by side with colorbars.
- 
-showPhaseUnwrapRes(xxc, yyc, phase_corr)
-    Plots the 3D OPD (Optical Path Difference) surface profile
-    from the corrected phase map. Returns the OPD conversion factor
-    and meshgrids reused by the denoising plot.
- 
+    Displays original and plane-corrected phase difference side by side.
+
+showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr)
+    Plots the 3D OPD surface profile from the corrected phase map and
+    returns the conversion factor and meshgrids.
+
 ============================================================
 '''
 
@@ -63,43 +73,30 @@ showPhaseUnwrapRes(xxc, yyc, phase_corr)
 # STEP 5 - Phase Unwrapping and Background Correction
 # ****************************************************
 def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref_path=None, roi_info=None, roiStandart=True):
-    '''
-    refocuses the hologram (and its reference) to the optimal z plane found
-    in Step 4, lets the user choose a ROI (or reuses a previously saved one
-    when applyCoolChic is True) and extracts phase and intensity for both
- 
-    Parameters
-    ----
-    holo_filter : ndarray
-        the hologram in its complex form (with the +1 order isolated)
-    zextr : float
-        optimal propagation distance in mm, found in propagationOnZ
-    filenameHolo : str
-        name of the fiber that the hologram belongs to
-    ref_filter : ndarray
-        default = None, the reference hologram spectrum with only the +1
-        order info; if None, it's loaded from disk (saved earlier by
-        autoOrderSelect)
-    lambda_now : str
-        default = None, indicates the lambda parameter used in the
-        compression, only relevant when applyCoolChic is True
-    applyCoolChic : boolean
-        default = False, if True reuses the ROI saved by a previous run
-        instead of asking the user to select one again
- 
-    Returns
-    ----
-    phase : ndarray
-        wrapped phase of the hologram ROI
-    intensity : ndarray
-        intensity of the hologram ROI
-    phase_ref : ndarray
-        wrapped phase of the reference ROI
-    ref_intensity : ndarray
-        intensity of the reference ROI
-    '''
+    """
+    Refocuses hologram and reference to the optimal z plane, selects/reuses an ROI, and extracts phase and intensity.
+
+    Args:
+        recParams (ReconstructionParams): Reconstruction parameters (wavelength, dx).
+        holo_filter (ndarray): Complex hologram with the +1 order isolated.
+        zextr (float): Optimal propagation distance (mm).
+        ref_filter (ndarray, optional): Filtered reference hologram. If None, it is loaded from ref_path.
+        ref_path (str, optional): Path to saved reference array (.npy), required when ref_filter is None.
+        roi_info (dict, optional): Pre-defined ROI bounds ('rmin', 'rmax', 'cmin', 'cmax').
+        roiStandart (bool, optional): If True, applies standard ROI; otherwise opens manual selection. Defaults to True.
+
+    Returns:
+        tuple:
+            - phase (ndarray): Wrapped phase of the hologram ROI.
+            - intensity (ndarray): Intensity of the hologram ROI.
+            - phase_ref (ndarray): Wrapped phase of the reference ROI.
+            - ref_intensity (ndarray): Intensity of the reference ROI.
+            - info (dict): ROI bounds used.
+    """
 
     if ref_filter is None:
+        if ref_path is None:
+            raise ValueError("Provide ref_filter or ref_path.")
         ref_filter = np.load(ref_path)
 
     # Refocagem no plano ótimo
@@ -137,29 +134,21 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
     return phase, intensity, phase_ref, ref_intensity, info
 
 def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):  
-    '''
-    shows intensity and phase of hologram and reference in a 2x2 subplot
-    with spatial coordinates
- 
-    Parameters
-    ----
-    phase : ndarray
-        wrapped phase of the hologram ROI
-    intensity : ndarray
-        intensity of the hologram ROI
-    phase_ref : ndarray
-        wrapped phase of the reference ROI
-    ref_intensity : ndarray
-        intensity of the reference ROI
- 
-    Returns
-    ----
-    xxc : ndarray
-        x spatial coordinates (µm), reused by the later phase plots
-    yyc : ndarray
-        y spatial coordinates (µm), reused by the later phase plots
-    '''
+    """
+    Displays intensity and phase of hologram and reference in a 2x2 subplot.
 
+    Args:
+        recParams (ReconstructionParams): Reconstruction parameters (dx, mtransv).
+        phase (ndarray): Wrapped phase of the hologram ROI.
+        intensity (ndarray): Intensity of the hologram ROI.
+        phase_ref (ndarray): Wrapped phase of the reference ROI.
+        ref_intensity (ndarray): Intensity of the reference ROI.
+
+    Returns:
+        tuple:
+            - xxc (ndarray): X spatial coordinates (µm).
+            - yyc (ndarray): Y spatial coordinates (µm).
+    """
     
     # --------------------------------
     # Mostrar o holograma e a referência
@@ -202,8 +191,8 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
     plt.subplot(2,2,3)
     plt.imshow(ref_intensity,
                 extent=[xxc[0], xxc[-1], yyc[-1], yyc[0]])
-    plt.xlabel("x (mm)")
-    plt.ylabel("y (mm)")
+    plt.xlabel("x (µm)")
+    plt.ylabel("y (µm)")
     plt.title("Reference Intensity")
     plt.gca().set_aspect('equal')
     plt.gray()
@@ -231,31 +220,19 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
 # Desenrolar a fase do holograma e da referência
 
 def phaseUnwrapping(phase, phase_ref):
-    '''
-    unwraps the phase of hologram and reference, applies a light Gaussian
-    smoothing to each, and computes the phase difference between them.
-    Saves the wrapped phase, both unwrapped versions and the difference
- 
-    Parameters
-    ----
-    phase : ndarray
-        wrapped phase of the hologram ROI
-    phase_ref : ndarray
-        wrapped phase of the reference ROI
-    filenameHolo : str
-        name of the fiber that the hologram belongs to
-    lambda_now : str
-        default = None, indicates the lambda parameter used in the
-        compression, only relevant when applyCoolChic is True
-    applyCoolChic : boolean
-        default = False, changes the save folder to the coolchic results
-        folder for the given lambda_now
- 
-    Returns
-    ----
-    phase_dif : ndarray
-        unwrapped phase difference between hologram and reference
-    '''
+    """
+    Unwraps hologram and reference phase, smooths both with a Gaussian filter, and computes their difference.
+
+    Args:
+        phase (ndarray): Wrapped phase of the hologram ROI.
+        phase_ref (ndarray): Wrapped phase of the reference ROI.
+
+    Returns:
+        tuple:
+            - unwrp_phase_og (ndarray): Raw unwrapped hologram phase.
+            - unwrp_phase (ndarray): Gaussian-smoothed unwrapped hologram phase.
+            - phase_dif (ndarray): Phase difference (hologram minus reference).
+    """
     
     print("Starting phase unwrapping...")
 
@@ -275,7 +252,20 @@ def phaseUnwrapping(phase, phase_ref):
 # ------------------------------------------
 
 def _load_or_create_mask(name, image, ref_dir, applyCoolChic, create_fn):
-    """Referência: cria (interativo) e guarda. Cool-Chic: carrega a da referência."""
+    """
+    Creates and saves a mask on the reference run, or loads the saved mask for Cool-Chic runs.
+
+    Args:
+        name (str): Mask filename (e.g., 'mask_coarse.npy').
+        image (ndarray): Reference image used to create or validate mask shape.
+        ref_dir (str): Directory storing reference masks.
+        applyCoolChic (bool): If True, loads existing mask; otherwise creates and saves it.
+        create_fn (callable): Function that generates the mask from image.
+
+    Returns:
+        ndarray: Loaded or newly created mask array.
+    """    
+
     path = os.path.join(ref_dir, name)
 
     if applyCoolChic:
@@ -291,7 +281,15 @@ def _load_or_create_mask(name, image, ref_dir, applyCoolChic, create_fn):
 
 
 def _show_plane_check(phase_dif, phase_corr, coarse_fiber):
-    """Mostra a região escolhida e se o fundo ficou plano depois da correção."""
+    """
+    Plots phase difference before/after plane correction and isolated background to verify flatness.
+
+    Args:
+        phase_dif (ndarray): Phase difference before plane correction.
+        phase_corr (ndarray): Phase difference after plane correction.
+        coarse_fiber (ndarray): Coarse binary fiber mask (1 = fiber, 0 = background).
+    """
+
     bg = coarse_fiber == 0
     lo, hi = np.percentile(phase_corr[bg], [1, 99])
 
@@ -315,7 +313,19 @@ def _show_plane_check(phase_dif, phase_corr, coarse_fiber):
 
 
 def planeCorrection(phase_dif, ref_dir, applyCoolChic, show=None):
-    """Região grosseira da fibra -> ajusta o plano ao fundo -> subtrai o plano."""
+    """
+    Masks out the fiber, fits a plane to the background, and subtracts it from the phase difference map.
+
+    Args:
+        phase_dif (ndarray): Unwrapped phase difference map.
+        ref_dir (str): Directory storing reference masks.
+        applyCoolChic (bool): If True, reuses the saved coarse fiber mask.
+        show (bool, optional): If True, displays verification plots. Defaults to not applyCoolChic.
+
+    Returns:
+        ndarray: Plane-corrected phase map.
+    """
+
     coarse_fiber = _load_or_create_mask("mask_coarse.npy", phase_dif, ref_dir,
                                         applyCoolChic, partial(select_region_mask, shape="polygon"))
     mask_bg = 1 - coarse_fiber
@@ -330,7 +340,18 @@ def planeCorrection(phase_dif, ref_dir, applyCoolChic, show=None):
 
 
 def grabcutSegmentation(phase_corr, ref_dir, applyCoolChic):
-    """GrabCut sobre a fase já corrigida. Devolve mask_bg (1 = fundo)."""
+    """
+    Segments the fiber from the plane-corrected phase map using GrabCut (or loads the saved mask).
+
+    Args:
+        phase_corr (ndarray): Plane-corrected phase map.
+        ref_dir (str): Directory storing reference masks.
+        applyCoolChic (bool): If True, loads existing fiber mask instead of running GrabCut.
+
+    Returns:
+        ndarray: Binary background mask (1 = background, 0 = fiber).
+    """
+
     mask_fiber = _load_or_create_mask("mask_fiber.npy", phase_corr, ref_dir,
                                   applyCoolChic,
                                   partial(segment_fiber_grabcut, shape="polygon"))
@@ -355,26 +376,19 @@ def grabcutSegmentation(phase_corr, ref_dir, applyCoolChic):
 # Ajustar o plano usando APENAS os píxeis do fundo
 
 def createAjdustedPlane(phase_dif, mask_bg):
-    '''
-    fits a plane z = a*x + b*y + c to the phase using only the background
-    pixels (as given by mask_bg), via least squares
- 
-    Parameters
-    ----
-    phase_dif : ndarray
-        unwrapped phase difference map
-    mask_bg : ndarray
-        binary background mask (1 = background pixel, 0 = fiber pixel)
- 
-    Returns
-    ----
-    a : float
-        plane coefficient for x
-    b : float
-        plane coefficient for y
-    c : float
-        plane offset
-    '''
+    """
+    Fits a plane (z = a*x + b*y + c) to background pixels via least squares.
+
+    Args:
+        phase_dif (ndarray): Unwrapped phase difference map.
+        mask_bg (ndarray): Binary background mask (1 = background, 0 = fiber).
+
+    Returns:
+        tuple:
+            - a (float): Plane slope along x.
+            - b (float): Plane slope along y.
+            - c (float): Plane offset.
+    """
     
     ny, nx = phase_dif.shape
     X, Y = np.meshgrid(np.arange(nx), np.arange(ny))
@@ -397,26 +411,18 @@ def createAjdustedPlane(phase_dif, mask_bg):
 # ------------------------------------------
 # Aplicar o plano ajustado ao mapa de fase completo
 def applyPlane(phase_dif, a, b, c):
-    '''
-    subtracts the background plane fitted in createAjdustedPlane from the
-    full phase difference map, removing the linear background tilt
- 
-    Parameters
-    ----
-    phase_dif : ndarray
-        unwrapped phase difference map
-    a : float
-        plane coefficient for x
-    b : float
-        plane coefficient for y
-    c : float
-        plane offset
- 
-    Returns
-    ----
-    phase_corr : ndarray
-        plane-corrected phase difference map
-    '''
+    """
+    Subtracts a fitted plane from the full phase difference map.
+
+    Args:
+        phase_dif (ndarray): Unwrapped phase difference map.
+        a (float): Plane slope along x.
+        b (float): Plane slope along y.
+        c (float): Plane offset.
+
+    Returns:
+        ndarray: Plane-corrected phase map.
+    """
     
     ny_full, nx_full = phase_dif.shape
     X_full, Y_full = np.meshgrid(np.arange(nx_full), np.arange(ny_full))
@@ -430,21 +436,15 @@ def applyPlane(phase_dif, a, b, c):
 # ------------------------------------------
 # Comparar a fase original com a fase corrigida
 def showCorrectedDifference(phase_dif, phase_corr, xxc, yyc):
-    '''
-    displays the original and plane-corrected phase difference maps side
-    by side, each with its own colorbar
- 
-    Parameters
-    ----
-    phase_dif : ndarray
-        unwrapped phase difference map, before plane correction
-    phase_corr : ndarray
-        plane-corrected phase difference map
-    xxc : ndarray
-        x spatial coordinates (µm) used for the plots
-    yyc : ndarray
-        y spatial coordinates (µm) used for the plots
-    '''
+    """
+    Displays the original and plane-corrected phase difference maps side by side.
+
+    Args:
+        phase_dif (ndarray): Phase difference map before plane correction.
+        phase_corr (ndarray): Phase difference map after plane correction.
+        xxc (ndarray): X spatial coordinates (µm).
+        yyc (ndarray): Y spatial coordinates (µm).
+    """
 
     plt.figure(figsize=(10,5))
 
@@ -481,29 +481,21 @@ def showCorrectedDifference(phase_dif, phase_corr, xxc, yyc):
 # Hologram Phase Unwrapping Results (3D Plots)
 # ---------------------------------------------------
 def showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr):    
-    '''
-    plots the 3D OPD (Optical Path Difference) surface profile from the
-    plane-corrected phase map, converting phase to optical path difference
-    using the glycerin/cellulose refractive index contrast
- 
-    Parameters
-    ----
-    xxc : ndarray
-        x spatial coordinates (µm) used for the plot
-    yyc : ndarray
-        y spatial coordinates (µm) used for the plot
-    phase_corr : ndarray
-        plane-corrected phase difference map
- 
-    Returns
-    ----
-    factor_k0 : float
-        conversion factor from phase (rad) to optical path difference (µm)
-    X : ndarray
-        meshgrid built from xxc, reused by showDenoisingRes
-    Y : ndarray
-        meshgrid built from yyc, reused by showDenoisingRes
-    '''
+    """
+    Plots the 3D OPD surface profile from the corrected phase map.
+
+    Args:
+        recParams (ReconstructionParams): Reconstruction parameters (wavelength).
+        xxc (ndarray): X spatial coordinates (µm).
+        yyc (ndarray): Y spatial coordinates (µm).
+        phase_corr (ndarray): Plane-corrected phase difference map.
+
+    Returns:
+        tuple:
+            - factor_k0 (float): Conversion factor from phase (rad) to OPD (µm).
+            - X (ndarray): X meshgrid for 3D plotting.
+            - Y (ndarray): Y meshgrid for 3D plotting.
+    """
 
     ir_glycerin = 1.4965
     ir_celullose = 1.46869

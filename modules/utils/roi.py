@@ -9,6 +9,17 @@ from modules.utils.layout import ROI_DIR, make_paths
 ########################################################################################################################################################################
 
 def select_roi_opencv(image, scale=0.3, initial_coords=None):
+    """
+    Opens an OpenCV window to draw a new ROI or drag a locked-size ROI to a new position.
+
+    Args:
+        image (ndarray): Input 2D grayscale image.
+        scale (float, optional): Display scaling factor. Defaults to 0.3.
+        initial_coords (tuple, optional): Fixed ROI bounds (rmin, rmax, cmin, cmax) to drag instead of drawing.
+
+    Returns:
+        tuple: (rmin, rmax, cmin, cmax) in original image coordinates, or (None, None, None, None) if cancelled.
+    """
     img = image.copy()
 
     # Normalizar para display
@@ -107,6 +118,12 @@ def select_roi_opencv(image, scale=0.3, initial_coords=None):
 
 # Carrega a intensidade da amostra selecionada e permite escolher o ROI padrão.
 def chooseStandartROI(fiber_name):
+    """
+    Loads a sample's intensity image, lets the user draw a standard ROI, and saves it to JSON.
+
+    Args:
+        fiber_name (str): Name of the fiber/sample used to locate its intensity file.
+    """
     # Carregar a intensidade para selecionar o ROI
     paths = make_paths(fiber_name)
     filepath = os.path.join(ROI_DIR, "intensity", paths.intensity_filename)
@@ -129,11 +146,21 @@ def chooseStandartROI(fiber_name):
     save_json(filepath, info)
 
 def applyStandartROI(intensity=None, intensity_path=None):
+    """
+    Applies the saved standard ROI to an intensity image, allowing the user to reposition it.
+
+    Args:
+        intensity (ndarray, optional): Intensity image array. Provide this or intensity_path.
+        intensity_path (str, optional): Path to a .npy intensity file. Takes precedence if provided.
+
+    Returns:
+        tuple or None: (rmin, rmax, cmin, cmax) in original image coordinates, or None if cancelled.
+    """
     if intensity_path is not None:
         intensity = np.load(intensity_path)
 
     if intensity is None and intensity_path is None:
-        print("No intensity or intensity path inserted.")
+        raise ValueError("Provide an intensity image or an intensity_path.")
 
     try:
         initial_coords = load_roi()                    
@@ -148,6 +175,15 @@ def applyStandartROI(intensity=None, intensity_path=None):
     return rmin, rmax, cmin, cmax
 
 def load_roi(path=None):
+    """
+    Loads ROI bounds from a JSON file.
+
+    Args:
+        path (str, optional): Path to the ROI JSON file. Defaults to ROI_DIR/ROI_measure.json.
+
+    Returns:
+        tuple: (rmin, rmax, cmin, cmax) as integers.
+    """
     if path is None:
         path = os.path.join(ROI_DIR, "ROI_measure.json")
     info = load_json(path)
