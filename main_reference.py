@@ -58,7 +58,7 @@ def numericalReconstructionAuto(holo_path, ref_path, paths):
     ## STEP 2  - ORDER SELECTION  ##
     ################################
     # Selecionar a ordem +1 e descartar o que não é necessário
-    ft_holo, holo_filter, ref_filter, infoOrder1, masked = autoOrderSelect(recParams, u1, u1r)
+    ft_holo, holo_filter, ref_filter, infoOrder1, masked = autoOrderSelect(u1, u1r)
 
     # Guardar o filtro de referência e as informações do centro da ordem
     np.save(os.path.join(paths.hologram, "Order_ref_filter.npy"), ref_filter)
