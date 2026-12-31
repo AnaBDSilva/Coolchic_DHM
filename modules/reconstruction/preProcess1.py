@@ -2,7 +2,7 @@
 #%% 
 import re
 
-# Interactive file importing
+# Importação para execução interativa
 import tkinter as tk
 from tkinter import filedialog
 from scipy.io import loadmat
@@ -82,7 +82,7 @@ def loadHolograms(path=None, pathRef=None):
     print("Selected file:", filepath)
     print("Filename:", filename)
 
-    # Loading hologram data
+    # Carregamento dos dados do holograma
     dataHolo = loadmat(filepath)
 
     filenameHolo = filename
@@ -98,7 +98,7 @@ def loadHolograms(path=None, pathRef=None):
     print(imgHolo.shape)
 
     if pathRef is None:
-        # Authomatic Load of Reference Hologram
+        # Carregamento automático do holograma de referência
         # abrir diálogo de seleção de ficheiro do holograma
         filepath = filedialog.askopenfilename(
             title="Select Reference .mat file",
@@ -118,7 +118,7 @@ def loadHolograms(path=None, pathRef=None):
     print("Selected file:", filepath)
     print("Filename:", filename)
 
-    # Loading hologram data
+    # Carregamento dos dados do holograma
     dataRef = loadmat(filepath)
     imgHoloRef = dataRef["I1"].squeeze()
     print(imgHoloRef.shape)
@@ -158,32 +158,32 @@ def applyPreProcessing(recParams, imgHolo, imgHoloRef, Subtract=False):
     procHolo = procUtils.pre_process(recParams, imgHolo)
     print(procHolo.shape)
     # utils.imageShow(procHolo, 'pre-proc. input field')
-    # Reference Hologram pre-processing
+    # Pré-processamento do holograma de referência
     procRef = procUtils.pre_process(recParams, imgHoloRef)
     print(procRef.shape)
     # utils.imageShow(procRef, 'pre-proc. ref field')
 
     if Subtract:
-        # Create Contrast Hologram
+        # Criar o holograma de contraste
         u1 = procHolo - procRef   
     else:
-        # Keep Original Hologram
+        # Manter o holograma original
         u1 = procHolo
 
-    #  Reference
+    #  Referência
     u1r = procRef
-    # Show Contrast or Original Hologram
-    # utils.imageShow(u1, 'Contrast Hologram')   
+    # Mostrar o holograma de contraste ou o original
+    # utils.imageShow(u1, 'Contrast Hologram')
 
-    # Appodization filtering
-    # N - number of columns - x
-    # M - number of rows    - y
+    # Filtragem por apodização
+    # N - número de colunas - x
+    # M - número de linhas - y
     M, N = u1.shape
     window = procUtils.Rect_Window(N, M, eta=0.8, w=0.2)
     u1 *= window
     u1r *= window
-    # Show Contrast or Original Hologram
-    # utils.imageShow(u1, 'Apodized Hologram')   
+    # Mostrar o holograma de contraste ou o original
+    # utils.imageShow(u1, 'Apodized Hologram')
     # utils.imageShow(u1r, 'Apodized Ref')   
 
     zCrit = 2.0e2*recParams.dx*recParams.dx*N/recParams.wavelength

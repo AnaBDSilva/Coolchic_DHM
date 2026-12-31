@@ -102,7 +102,7 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
     if ref_filter is None:
         ref_filter = np.load(ref_path)
 
-    # Refocusing to the optimum plane
+    # Refocagem no plano ótimo
     output = numProp.angular_spectrum(holo_filter, zextr*1.0e-3, recParams.wavelength, recParams.dx, recParams.dx)
     ref_output = numProp.angular_spectrum(ref_filter, zextr*1.0e-3, recParams.wavelength, recParams.dx, recParams.dx)
 
@@ -113,7 +113,7 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
         if roiStandart:
             rmin, rmax, cmin, cmax = applyStandartROI(intensity=intensity_view)
         else:
-            #usar a função de roi fixe
+            # Usar a função de ROI fixa
             rmin, rmax, cmin, cmax = select_roi_opencv(intensity_view)
 
         info = {"rmin": int(rmin), "rmax": int(rmax), "cmin": int(cmin), "cmax": int(cmax)}
@@ -122,15 +122,15 @@ def refocusOptPlaneChooseROI(recParams, holo_filter, zextr, ref_filter=None, ref
         rmin, rmax, cmin, cmax = (int(roi_info[k]) for k in ("rmin", "rmax", "cmin", "cmax"))
     
                   
-    # Extrair ROI
+    # Extrair a ROI
     holo_roi = output[rmin:rmax, cmin:cmax]
     ref_roi  = ref_output[rmin:rmax, cmin:cmax]
 
-    # Phase
+    # Fase
     phase = utils.phase(holo_roi)
     phase_ref = utils.phase(ref_roi)
 
-    # Intensity
+    # Intensidade
     intensity = utils.intensity(holo_roi, False)
     ref_intensity = utils.intensity(ref_roi, False)
 
@@ -162,9 +162,9 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
 
     
     # --------------------------------
-    # Show Hologram and Reference
+    # Mostrar o holograma e a referência
     # --------------------------------
-    # Coordenadas Espaciais para o Gráfico
+    # Coordenadas espaciais do gráfico
     Mc, Nc = phase.shape
     xxc = recParams.dx * (np.arange(Nc) - Nc/2)
     yyc = recParams.dx * (np.arange(Mc) - Mc/2)
@@ -175,7 +175,7 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
 
     plt.figure(figsize=(10,8))
     # --------------------------------
-    # Hologram
+    # Holograma
     # --------------------------------
     plt.subplot(2,2,1)
     plt.imshow(intensity,
@@ -197,7 +197,7 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
     plt.gray()
 
     # --------------------------------
-    # Reference
+    # Referência
     # --------------------------------
     plt.subplot(2,2,3)
     plt.imshow(ref_intensity,
@@ -209,7 +209,7 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
     plt.gray()
 
     # --------------------------------
-    # Contrast hologram
+    # Holograma de contraste
     # --------------------------------
     plt.subplot(2,2,4)
     plt.imshow(phase_ref,
@@ -228,8 +228,7 @@ def showIntensityPhase(recParams, phase, intensity, phase_ref, ref_intensity):
 # ------------------------------------------
 # 5.1 - Phase unwrapping
 # ------------------------------------------
-# EN: Unwrap phase of hologram and reference
-# PT: Desenrolar a fase do holograma e referência
+# Desenrolar a fase do holograma e da referência
 
 def phaseUnwrapping(phase, phase_ref):
     '''
@@ -258,7 +257,7 @@ def phaseUnwrapping(phase, phase_ref):
         unwrapped phase difference between hologram and reference
     '''
     
-    print("Starting phase unwrapping... / A iniciar unwrapping...")
+    print("Starting phase unwrapping...")
 
     unwrp_phase_og = ski.restoration.unwrap_phase(phase)
     unwrp_phase = cv2.GaussianBlur(unwrp_phase_og, (0,0), 0.5)
@@ -266,7 +265,7 @@ def phaseUnwrapping(phase, phase_ref):
     unwrp_phase_ref = ski.restoration.unwrap_phase(phase_ref)
     unwrp_phase_ref = cv2.GaussianBlur(unwrp_phase_ref, (0,0), 0.5)
 
-    # Phase difference
+    # Diferença de fase
     phase_dif = unwrp_phase - unwrp_phase_ref
   
     return unwrp_phase_og, unwrp_phase, phase_dif
@@ -281,10 +280,10 @@ def _load_or_create_mask(name, image, ref_dir, applyCoolChic, create_fn):
 
     if applyCoolChic:
         if not os.path.exists(path):
-            raise FileNotFoundError(f"{path} não encontrado. Corre a referência primeiro!")
+            raise FileNotFoundError(f"File not found: {path}. Run the reference step first.")
         mask = np.load(path)
         if mask.shape != image.shape:
-            raise ValueError(f"{name}: {mask.shape} != {image.shape}. Refaz a referência.")
+            raise ValueError(f"{name}: mask shape {mask.shape} does not match image shape {image.shape}. Recreate the reference.")
     else:
         mask = create_fn(image)
         np.save(path, mask)
@@ -305,14 +304,14 @@ def _show_plane_check(phase_dif, phase_corr, coarse_fiber):
         fig.colorbar(im, ax=a, shrink=0.6)
 
     im = ax[2].imshow(np.ma.masked_where(~bg, phase_corr), cmap='viridis', vmin=lo, vmax=hi)
-    ax[2].set_title("Só o fundo corrigido (escala 1–99%)")
+    ax[2].set_title("Corrected background only (1–99% scale)")
     fig.colorbar(im, ax=ax[2], shrink=0.6)
     plt.tight_layout()
     plt.show()
 
-    print(f"Fundo: std antes = {phase_dif[bg].std():.4f} rad | "
-          f"std depois = {phase_corr[bg].std():.4f} rad | "
-          f"média depois = {phase_corr[bg].mean():.2e}")
+    print(f"Background: std before = {phase_dif[bg].std():.4f} rad | "
+          f"std after = {phase_corr[bg].std():.4f} rad | "
+          f"mean after = {phase_corr[bg].mean():.2e}")
 
 
 def planeCorrection(phase_dif, ref_dir, applyCoolChic, show=None):
@@ -341,10 +340,10 @@ def grabcutSegmentation(phase_corr, ref_dir, applyCoolChic):
         fig, ax = plt.subplots(1, 2, figsize=(12, 5))
         im = ax[0].imshow(phase_corr, cmap='viridis')
         ax[0].contour(mask_fiber, levels=[0.5], colors='r', linewidths=1)
-        ax[0].set_title("phase_corr + contorno da máscara final")
+        ax[0].set_title("Corrected phase with final mask contour")
         fig.colorbar(im, ax=ax[0], shrink=0.6)
         ax[1].imshow(mask_fiber, cmap='gray')
-        ax[1].set_title("Máscara da fibra")
+        ax[1].set_title("Fiber mask")
         plt.tight_layout()
         plt.show()
 
@@ -353,8 +352,7 @@ def grabcutSegmentation(phase_corr, ref_dir, applyCoolChic):
 # ------------------------------------------
 # 5.3 - Plane fitting using background mask
 # ------------------------------------------
-# EN: Fit plane using ONLY background pixels
-# PT: Ajustar plano usando APENAS fundo
+# Ajustar o plano usando APENAS os píxeis do fundo
 
 def createAjdustedPlane(phase_dif, mask_bg):
     '''
@@ -390,15 +388,14 @@ def createAjdustedPlane(phase_dif, mask_bg):
     coeffs, _, _, _ = np.linalg.lstsq(A, Zf, rcond=None)
     a, b, c = coeffs
 
-    print(f"Plane fit / Plano ajustado: z = {a:.3e}x + {b:.3e}y + {c:.3e}")
+    print(f"Plane fit: z = {a:.3e}x + {b:.3e}y + {c:.3e}")
 
     return a, b, c
 
 # ------------------------------------------
 # 5.4 - Apply plane correction to full image
 # ------------------------------------------
-# EN: Apply fitted plane to full phase map
-# PT: Aplicar plano ajustado à imagem completa
+# Aplicar o plano ajustado ao mapa de fase completo
 def applyPlane(phase_dif, a, b, c):
     '''
     subtracts the background plane fitted in createAjdustedPlane from the
@@ -431,8 +428,7 @@ def applyPlane(phase_dif, a, b, c):
 # ------------------------------------------
 # 5.5 - Visualization
 # ------------------------------------------
-# EN: Compare original and corrected phase
-# PT: Comparar fase original e corrigida
+# Comparar a fase original com a fase corrigida
 def showCorrectedDifference(phase_dif, phase_corr, xxc, yyc):
     '''
     displays the original and plane-corrected phase difference maps side
@@ -454,7 +450,7 @@ def showCorrectedDifference(phase_dif, phase_corr, xxc, yyc):
 
     plt.subplot(1,2,1)
     plt.imshow(phase_dif, extent=[xxc[0], xxc[-1], yyc[-1], yyc[0]],cmap='viridis')
-    plt.title("Phase difference / Diferença de fase")
+    plt.title("Phase difference")
     plt.xlabel("x (µm)")
     plt.ylabel("y (µm)")
     plt.gca().set_aspect('equal')
@@ -462,7 +458,7 @@ def showCorrectedDifference(phase_dif, phase_corr, xxc, yyc):
 
     plt.subplot(1,2,2)
     plt.imshow(phase_corr, extent=[xxc[0], xxc[-1], yyc[-1], yyc[0]],cmap='viridis')
-    plt.title("Plane corrected / Correção por plano")
+    plt.title("Plane-corrected phase")
     plt.xlabel("x (µm)")
     plt.ylabel("y (µm)")
     plt.gca().set_aspect('equal')
@@ -472,7 +468,7 @@ def showCorrectedDifference(phase_dif, phase_corr, xxc, yyc):
     plt.show()
 
 # =============================================================================================
-# Save unwrapped phase
+# Guardar a fase desenrolada
 # from scipy.io import savemat
 
 # savemat("phase_corr.mat", {
@@ -525,11 +521,11 @@ def showPhaseUnwrapRes(recParams, xxc, yyc, phase_corr):
     ax.set_title('3D OPD Profile (DHM)')
     ax.set_xlabel('x (µm)')
     ax.set_ylabel('y (µm)')
-    ax.set_zlabel('DPO (µm)')
+    ax.set_zlabel('OPD (µm)')
     ax.set_box_aspect([1, 0.5, 0.3])
     ax.view_init(elev=70, azim=70)
 
-    #  Colorbar with label
+    # Barra de cores com rótulo
     cbar = fig.colorbar(surf, ax=ax, shrink=0.5, aspect=5)
     cbar.ax.set_title(r'$\mathrm{OPD}\ (\mu \mathrm{m})$', pad=10)
     plt.show()

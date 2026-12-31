@@ -55,11 +55,11 @@ def manualOrderSelection(u1, u1r):
     ref_filter : ndarray
         the full reference hologram with only the order plus one info 
     '''
-    # FFT to get the hologram spectrum
+    # FFT para obter o espectro do holograma
     ft_holo = utils.FT(u1)
 
     holo_filter, x, y, w, h = utils.sfmr(u1, True)
-    # Apply Spatial filter to reference:
+    # Aplicar o filtro espacial à referência:
     ref_filter, x, y, w, h = utils.sfmr(u1r, False, (x, y, w, h))
 
     return ft_holo, holo_filter, ref_filter
@@ -98,19 +98,19 @@ def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
         c0 = int(np.floor((N - N0) / 2))
         c1 = int(np.floor((N + N0) / 2))
     
-    # Crop to correct size for graphical representation
+    # Recortar para o tamanho correto para representação gráfica
     procHoloc  = procHolo[r0:r1, c0:c1]
     procRefc  = procRef[r0:r1, c0:c1]
     u1c  = u1[r0:r1, c0:c1]
     ft_holo_intc = ft_holo_int[r0:r1, c0:c1]
 
-    # Spatial Coordinates
+    # Coordenadas espaciais
     Mc, Nc = procHoloc.shape
 
     xxc = recParams.dx * (np.arange(Nc) - Nc/2)
     yyc = recParams.dx * (np.arange(Mc) - Mc/2)
 
-    um_unit_scale = 1.0e6          # meters → micrometers
+    um_unit_scale = 1.0e6          # metros → micrómetros
     obj_scale = um_unit_scale * (recParams.mtransv**(-1))
 
     xxc *= obj_scale
@@ -120,27 +120,27 @@ def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
     Lxx = Nc * recParams.dx
     Lyy = Mc * dy
 
-    # Frequency Coordinates:
+    # Coordenadas de frequência:
     # fx = np.fft.fftshift(np.fft.fftfreq(Nc, d=dx))
     # fy = np.fft.fftshift(np.fft.fftfreq(Mc, d=dy))
 
     fx = np.arange(-1/(2*recParams.dx), 1/(2*recParams.dx), 1/Lxx)
     fy = np.arange(-1/(2*dy), 1/(2*dy), 1/Lyy)
 
-    # Ensure exact length match (important for numerical safety)
+    # Garantir que os comprimentos coincidem exatamente (importante para a estabilidade numérica)
     fx = fx[:Nc]
     fy = fy[:Mc]
 
-    fx *= 1e-3   # cycles/m → cycles/mm
+    fx *= 1e-3   # ciclos/m → ciclos/mm
     fy *= 1e-3
 
     # --------------------------------
-    # Show Hologram and Reference
+    # Mostrar o holograma e a referência
     # --------------------------------
 
     plt.figure(figsize=(8,6))
     # --------------------------------
-    # Hologram
+    # Holograma
     # --------------------------------
     plt.subplot(2,2,1)
     plt.imshow(np.abs(procHoloc)**0.5,
@@ -152,7 +152,7 @@ def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
     plt.gray()
 
     # --------------------------------
-    # Reference
+    # Referência
     # --------------------------------
     plt.subplot(2,2,2)
     plt.imshow(np.abs(procRefc)**0.5,
@@ -164,7 +164,7 @@ def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
     plt.gray()
 
     # --------------------------------
-    # Spectrum
+    # Espectro
     # --------------------------------
     plt.subplot(2,2,3)
     plt.imshow(ft_holo_intc**0.5,
@@ -176,7 +176,7 @@ def showInitialHologramState(recParams, ft_holo, imgHolo, procHolo, procRef, u1)
     plt.gray()
 
     # --------------------------------
-    # Contrast hologram
+    # Holograma de contraste
     # --------------------------------
     plt.subplot(2,2,4)
     plt.imshow(np.abs(u1c)**0.5,
@@ -229,19 +229,19 @@ def autoOrderSelect(recParams, u1, u1r):
     ref_filter : ndarray
         the full reference hologram with only the order plus one info 
     '''
-    # FFT to get the hologram spectrum
+    # FFT para obter o espectro do holograma
     ft_holo = utils.FT(u1)
     
     M, N = ft_holo.shape
 
-    #elimina o termo zero, e binariza a imagem
+    # Eliminar o termo zero e binarizar a imagem
     bw = aod.threshold_FT(ft_holo, M, N)
 
-    #utiliza a imagem binarizada para isolar as ordens
-    #devolve o centro da ordem +1, altura do retangulo de ordem +1, largura do retangulo de ordem +1, distancia ate ao centro da ordem 1 vert, e horiz
+    # Utilizar a imagem binarizada para isolar as ordens
+    # Devolver o centro da ordem +1, a altura e a largura do retângulo da ordem +1 e as distâncias vertical e horizontal ao centro da imagem
     plus1_center, plus1_m, plus1_n, p, q, col_min, row_min, width, height, circle_radius = aod.get_plus1(bw)
 
-    #devolve a ordem +1 e NAO compensa o tilt linear
+    # Devolver a ordem +1 sem compensar a inclinação linear
     holo_filter, masked = aod.filter_center_plus1(ft_holo, plus1_center, circle_radius)
    
     FT_ref = np.fft.fftshift(np.fft.fft2(u1r))

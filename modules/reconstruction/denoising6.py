@@ -52,10 +52,10 @@ showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, lambda
 
 # ============================================================================================
 #%% **************************************************
-# STEP 6 - Phase Denoising
+# ETAPA 6 - Remoção de ruído da fase
 # ****************************************************
 # ..........................................
-# 6.1 - Apply one of two denoising methods
+# 6.1 - Aplicar um dos dois métodos de remoção de ruído
 # ..........................................
 def phaseDenoising(phase_corr, opt=1):
     '''
@@ -96,7 +96,7 @@ def phaseDenoising(phase_corr, opt=1):
     return phase_denoised
 
 #%% .............................
-# 6.2 - Plot Denoising results
+# 6.2 - Representar os resultados da remoção de ruído
 # .............................
 def showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, filepath):
     '''
@@ -134,7 +134,7 @@ def showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, fi
     fig = plt.figure(figsize=(12, 5))
 
     # --------------------------------
-    # 3D Plot (à esquerda)
+    # Gráfico 3D (à esquerda)
     # 3D gráfico (à esquerda)
     # --------------------------------
     ax1 = fig.add_subplot(1, 2, 1, projection='3d')
@@ -150,12 +150,12 @@ def showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, fi
     ax1.set_box_aspect([1, 1, 0.2])
     ax1.view_init(elev=45, azim=45)
 
-    # Colorbar associada só ao gráfico 3D
+    # Barra de cores associada apenas ao gráfico 3D
     cbar = fig.colorbar(surf, ax=ax1, shrink=0.6, aspect=10)
     cbar.ax.set_title(r'$\mathrm{OPD}\ (\mu \mathrm{m})$', pad=10)
 
     # --------------------------------
-    # 2D Plot (à direita)
+    # Gráfico 2D (à direita)
     # Gráfico 2D (à direita)
     # --------------------------------
     ax2 = fig.add_subplot(1, 2, 2)
@@ -168,7 +168,7 @@ def showDenoisingRes(phase_denoised, factor_k0, X, Y, xxc, yyc, filenameHolo, fi
     ax2.set_ylabel('y (µm)')
     ax2.set_aspect('equal')
 
-    # Colorbar do 2D separada
+    # Barra de cores do gráfico 2D separada
     cbar2 = fig.colorbar(im, ax=ax2, shrink=0.6)
     cbar2.ax.set_title(r'$\mathrm{OPD}\ (\mu \mathrm{m})$', pad=10)
 

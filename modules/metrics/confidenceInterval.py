@@ -100,7 +100,7 @@ def create_combined_error_graph(psnr_dfs, ssim_dfs, labels, extraInfo, outputNam
             )
 
         ax.set_title(metric.upper())
-        ax.set_xlabel("Débito / Rate (bpp)")
+        ax.set_xlabel("Bitrate (bpp)")
         ax.set_ylabel(ylabel)
         ax.grid(True, alpha=0.3)
         ax.legend()
@@ -159,10 +159,10 @@ def create_error_graph(df_dataP, df_dataS, extraInfo, outputName):
             linewidth=2
         )
         ax.set_title(title)
-        ax.set_xlabel("Débito / Rate (bpp)")
+        ax.set_xlabel("Bitrate (bpp)")
         ax.grid(True, alpha=0.3)
 
-    axes[0].set_ylabel("Média ± IC 95%")
+    axes[0].set_ylabel("Mean ± 95% CI")
     plt.tight_layout()
     plt.figtext(
             0.5,           
@@ -190,10 +190,10 @@ _, df_dataS_unwrapped = metricP.getAllFibersPhaseMetric(allFibers, False, "ssim"
 
 sampleSz = len(allFibers)
 
-fiberTypes = "FiberA, FiberB e cannabis"
+fiberTypes = "FiberA, FiberB, and cannabis"
 
-create_error_graph(df_dataP_complex, df_dataS_complex, f'{sampleSz} amostras de {fiberTypes} para o Holograma Complexo', 'complex')
-create_error_graph(df_dataP_wrapped, df_dataS_wrapped, f'{sampleSz} amostras de {fiberTypes} para a Fase Wrapped', 'wrapped')
-create_error_graph(df_dataP_unwrapped, df_dataS_unwrapped, f'{sampleSz} amostras de {fiberTypes} para a Fase Unwrapped', 'unwrapped')
+create_error_graph(df_dataP_complex, df_dataS_complex, f'{sampleSz} samples of {fiberTypes}: Complex Hologram', 'complex')
+create_error_graph(df_dataP_wrapped, df_dataS_wrapped, f'{sampleSz} samples of {fiberTypes}: Wrapped Phase', 'wrapped')
+create_error_graph(df_dataP_unwrapped, df_dataS_unwrapped, f'{sampleSz} samples of {fiberTypes}: Unwrapped Phase', 'unwrapped')
 
-create_combined_error_graph([df_dataP_complex, df_dataP_unwrapped, df_dataP_wrapped], [df_dataS_complex,df_dataS_unwrapped, df_dataS_wrapped], ["Holograma complexo (", "Fase Unwrapped (", "Fase wrapped (PDA-"], f'{sampleSz} amostras de {fiberTypes}', "combined")
+create_combined_error_graph([df_dataP_complex, df_dataP_unwrapped, df_dataP_wrapped], [df_dataS_complex,df_dataS_unwrapped, df_dataS_wrapped], ["Complex Hologram (", "Unwrapped Phase (", "Wrapped Phase (PDA-"], f'{sampleSz} samples of {fiberTypes}', "combined")

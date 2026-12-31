@@ -1,5 +1,5 @@
 def info():
-    print("Modules that have the main functions for the numerical reconstructions of a hologram")
+    print("Module containing the main functions for numerical hologram reconstruction.")
 
     return
 

@@ -98,8 +98,8 @@ def constructGraph(fiber_name, metric, dfList, labelList, title, outputName, isA
     for i in range(0, len(dfList)):
         plt.plot(dfList[i]['rate'], dfList[i][metric], marker=marker[i], linestyle=linestyle[0], color=colors[i], label=labelList[i])
     
-    plt.xlabel('Débito / Rate (bpp)', fontsize=12)
-    plt.ylabel(f'Qualidade / {quality}', fontsize=12)
+    plt.xlabel('Bitrate (bpp)', fontsize=12)
+    plt.ylabel(f'Quality / {quality}', fontsize=12)
     plt.title(title, fontsize=14, fontweight='bold')
     plt.legend(fontsize=11)
     plt.grid(True, linestyle='--', alpha=0.7)
@@ -143,14 +143,14 @@ def getRDGraphsReIm(fiberList, metrics=['psnr']):
 
         dfList.append(df_real)
         dfList.append(df_imag)
-        labelList.append('Componente Real')
-        labelList.append('Componente Imaginária')
+        labelList.append('Real Component')
+        labelList.append('Imaginary Component')
 
         for metricOpt in metrics:
-            constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Comparação ({metricOpt}) : Matriz Real vs Imaginária', f"resultsGraphReIm_{metricOpt}.png")
+            constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Comparison ({metricOpt}): Real vs. Imaginary Matrix', f"resultsGraphReIm_{metricOpt}.png")
 
 def getRDGraphComplex(fiberList, metrics=metricList):
-    labelList = ['Holograma Complexo']
+    labelList = ['Complex Hologram']
 
     for fiberOpt in fiberList:
         prefix = re.split(r"[_.]+", fiberOpt)[0]
@@ -168,10 +168,10 @@ def getRDGraphComplex(fiberList, metrics=metricList):
     
             dfList.append(df_complex)
 
-            constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Curva Rate-Distortion {metricOpt}: Holograma Complexo', f"resultsGraphComplex_{metricOpt}.png")
+            constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Rate-Distortion Curve {metricOpt}: Complex Hologram', f"resultsGraphComplex_{metricOpt}.png")
 
 def getRDGraphPhase(fiberList, phaseType, metrics, outputFilename, isAll=False, isCategory=False, isPhaseWrapped=False):    
-    labelList = ['Fase ' + phaseType]
+    labelList = ['Phase ' + phaseType]
 
     for fiberOpt in fiberList:
         for metricOpt in metrics:
@@ -183,13 +183,13 @@ def getRDGraphPhase(fiberList, phaseType, metrics, outputFilename, isAll=False, 
             if isPhaseWrapped:
                 metricOpt = "pda-" + metricOpt
 
-            constructGraph(fiberOpt, metricOpt, dfList, labelList, f'Avaliação da fidelidade da fase {phaseType} em função da taxa de compressão ({metricOpt.upper()})', f"resultsGraph_{metricOpt}_{outputFilename}.png", isAll=isAll, isCategory=isCategory)
+            constructGraph(fiberOpt, metricOpt, dfList, labelList, f'{phaseType} phase fidelity vs. bitrate ({metricOpt.upper()})', f"resultsGraph_{metricOpt}_{outputFilename}.png", isAll=isAll, isCategory=isCategory)
 
 def getRDGraphPhaseAll(fiberList, phaseType, metrics, outputFilename, isAll=True, isCategory=False, isPhaseWrapped=False):    
     for metricOpt in metrics:
         dfList = []
 
-        labelList = ['Fase ' + phaseType]
+        labelList = ['Phase ' + phaseType]
 
         df_data, _ = metricsP.getAllFibersPhaseMetric(fiberList, isPhaseWrapped, metricOpt)
 
@@ -214,7 +214,7 @@ def getRDGraphPhaseAll(fiberList, phaseType, metrics, outputFilename, isAll=True
 
         sampleNum = len(fiberList)
 
-        constructGraph(fiberList, metricOpt, dfList, labelList, f'Avaliação da fidelidade da fase {phaseType} em função da taxa de compressão ({metricOpt.upper()})', outputName, isAll=isAll, isCategory=isCategory, numberSamples=sampleNum)
+        constructGraph(fiberList, metricOpt, dfList, labelList, f'{phaseType} phase fidelity vs. bitrate ({metricOpt.upper()})', outputName, isAll=isAll, isCategory=isCategory, numberSamples=sampleNum)
 
 
 def getRDGraphComplexAll(allFibers, metrics=metricList, isCategory=False, isAll=True):
@@ -228,7 +228,7 @@ def getRDGraphComplexAll(allFibers, metrics=metricList, isCategory=False, isAll=
         procUtils.save_json(save_path, dados_json)
 
         dfList = [df_mediaTotal]
-        labelList = ['Holograma Complexo']
+        labelList = ['Complex Hologram']
 
         if isCategory:
             prefix = re.split(r"[_.]+", allFibers[0])[0]
@@ -238,7 +238,7 @@ def getRDGraphComplexAll(allFibers, metrics=metricList, isCategory=False, isAll=
 
         sampleNum = len(allFibers)
 
-        constructGraph(allFibers, metric, dfList, labelList, f'Curva Rate-Distortion {metric}: Holograma Complexo Todas As Amostras', outputName, isAll=isAll, isCategory=isCategory, numberSamples=sampleNum)
+        constructGraph(allFibers, metric, dfList, labelList, f'Rate-Distortion Curve {metric}: Complex Hologram, All Samples', outputName, isAll=isAll, isCategory=isCategory, numberSamples=sampleNum)
 
 #fazer os plots para o poster
 def getRDGraphCombined(df_holo, df_phase, df_pda, metrics=metricList, isAll=False):
@@ -257,18 +257,18 @@ def getRDGraphCombined(df_holo, df_phase, df_pda, metrics=metricList, isAll=Fals
         dfList.append(df_phase)
         dfList.append(df_pda)
 
-        labelList.append(f'Holograma ({metricName})')
-        labelList.append(f'Fase Unwrapped ({metricName})')
-        labelList.append(f'Fase Wrapped ({pdaMetric})')
+        labelList.append(f'Complex Hologram ({metricName})')
+        labelList.append(f'Unwrapped Phase ({metricName})')
+        labelList.append(f'Wrapped Phase ({pdaMetric})')
 
-        constructGraph("", metric, dfList, labelList, f'Curva Rate-Distortion {metricName}', f"resultsGraph_{metricName}_combined.png", isAll=isAll)
+        constructGraph("", metric, dfList, labelList, f'Rate-Distortion Curve {metricName}', f"resultsGraph_{metricName}_combined.png", isAll=isAll)
 
 #faz um gráfico com as das métricas aplicadas à fase wrapped
 def getRDGraphPDACombined(fiber_name, df_pda_psnr, df_pda_ssim, output_dir):
     fig, ax1 = plt.subplots(figsize=(10, 6))
 
     color1 = 'green'
-    ax1.set_xlabel('Débito / Rate (bpp)', fontsize=12)
+    ax1.set_xlabel('Bitrate (bpp)', fontsize=12)
     ax1.set_ylabel('PDA-PSNR (dB)', color=color1, fontsize=12)
     ax1.plot(df_pda_psnr['rate'], df_pda_psnr['psnr'], marker='o', linestyle='-', color=color1, label='PDA-PSNR')
     ax1.tick_params(axis='y', labelcolor=color1)
@@ -283,7 +283,7 @@ def getRDGraphPDACombined(fiber_name, df_pda_psnr, df_pda_ssim, output_dir):
     lines2, labels2 = ax2.get_legend_handles_labels()
     ax1.legend(lines1 + lines2, labels1 + labels2, loc='best', fontsize=11)
 
-    ax1.set_title('Fidelidade da fase wrapped: PDA-PSNR e PDA-SSIM', fontsize=14, fontweight='bold')
+    ax1.set_title('Wrapped-phase fidelity: PDA-PSNR and PDA-SSIM', fontsize=14, fontweight='bold')
     ax1.grid(True, linestyle='--', alpha=0.7)
     fig.tight_layout()
 
@@ -301,7 +301,7 @@ def getStatsCoolChic(base_dir):
 
     lambda_dirs = glob.glob(os.path.join(base_dir, 'lmbda_*'))
 
-    print(f"Encontradas {len(lambda_dirs)} {lambda_dirs} pastas de lmbda. A extrair dados...")
+    print(f"Found {len(lambda_dirs)} lambda folders: {lambda_dirs}. Extracting data...")
 
     print(base_dir)
 
@@ -398,7 +398,7 @@ def getStatsCCComplexSSIM(base_dir, hologram_dir):
         match_i = df_i[np.isclose(df_i['lmbda'].astype(float), folder_lmbda_val)]
 
         if match_r.empty or match_i.empty:
-            print(f"Aviso: não foi possível encontrar rate para {l_dir} (lmbda={folder_lmbda_val})")
+            print(f"Warning: could not find the bitrate for {l_dir} (lambda={folder_lmbda_val})")
             continue
 
         total_bpp = match_r['rate'].iloc[0] + match_i['rate'].iloc[0]
@@ -424,7 +424,7 @@ def getAllFibersDataComplex(allFibers, metric='psnr'):
             hologram_dir = make_paths(fiber).hologram
             df_complex = getStatsCCComplexSSIM(base_dir, hologram_dir)
         else:
-            raise ValueError(f"Métrica desconhecida: {metric}")
+            raise ValueError(f"Unknown metric: {metric}")
 
         if not df_complex.empty:
             dfs_list.append(df_complex)

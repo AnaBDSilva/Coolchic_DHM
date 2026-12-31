@@ -34,7 +34,7 @@ propagationOnZ(holo_filter, x_min, y_min, filenameHolo, onlyOrderPlus1=True)
 
 # =============================================================================================
 #%% ***************************************************
-# STEP 4 -  Propagation along several z distances
+# ETAPA 4 - Propagação a várias distâncias z
 #  ****************************************************
 # 4.1 - Ciclo de propagação
 # -----------------------------------------------------
@@ -136,7 +136,7 @@ def propagationOnZ(recParams, holo_filter, roi=None):
         intensity = utils.intensity(output, False)
         fmetric[ii] = procUtils.variance_norm(intensity[rmin:rmax, cmin:cmax])
 
-        # Object distance (from MO)
+        # Distância do objeto (a partir da objetiva)
         zo = procUtils.calc_zobj(zi, 160, 10, recParams.mtransv)
 
         # (opcional debug)
@@ -168,7 +168,7 @@ def propagationOnZ(recParams, holo_filter, roi=None):
     else:
         zextr = z[imin]
 
-    #Plot focus metric
+    # Representar a métrica de focagem
     plt.figure(figsize=(5,4))
     plt.plot(z, fmetric1)
 
@@ -176,13 +176,13 @@ def propagationOnZ(recParams, holo_filter, roi=None):
     plt.xlabel(r'$z_i$ (mm)')
     plt.ylabel(r'$F_M$ (-)')
 
-    # linha vertical
+    # Linha vertical
     plt.axvline(zextr, color='r', linestyle='--', linewidth=1.0)
 
     # marcador no ponto
     plt.plot(zextr, fmetric1[imin], 'ro')
 
-    # anotação
+    # Anotação
     plt.text(zextr, fmetric1[imin],
             f'  z* = {zextr:.2f} mm',
             color='red',
@@ -195,15 +195,15 @@ def propagationOnZ(recParams, holo_filter, roi=None):
     # ----------------------------------
     # ax.xaxis.set_major_locator(MultipleLocator((z.max()-z.min())/10))
     ax.xaxis.set_major_locator(MultipleLocator(1))   # de 1 mm em 1 mm
-    ax.xaxis.set_minor_locator(MultipleLocator(0.5)) # ticks pequenos
+    ax.xaxis.set_minor_locator(MultipleLocator(0.5))     # Marcas menores
     ax.tick_params(axis='x', labelsize=10)
 
-    # ticks no eixo superior (ajustados!)
-    # secax.xaxis.set_major_locator(MultipleLocator(0.01))  # ajusta conforme desejado
+    # Marcas no eixo superior (ajustadas)
+    # secax.xaxis.set_major_locator(MultipleLocator(0.01))  # ajustar conforme necessário
     secax = ax.secondary_xaxis('top', functions=(recParams.zi_to_zo, recParams.zo_to_zi))
     secax.set_xlabel(r'$z_o (\mu m)$')
-    # secax.xaxis.set_major_locator(MultipleLocator(10.0))  # ajusta conforme desejado
-    # secax.xaxis.set_minor_locator(MultipleLocator(5.0)) # ticks pequenos
+    # secax.xaxis.set_major_locator(MultipleLocator(10.0))  # ajustar conforme necessário
+    # secax.xaxis.set_minor_locator(MultipleLocator(5.0)) # marcas menores
     secax.tick_params(axis='x', labelsize=10)
 
 
@@ -215,7 +215,7 @@ def propagationOnZ(recParams, holo_filter, roi=None):
     plt.tight_layout()
     plt.show()
 
-    # Image and Object plane focus distance:
+    # Distância focal dos planos da imagem e do objeto:
     zobjt_extr = procUtils.calc_zobj(zextr, 160, 10, recParams.mtransv)
     print(f"Zfimg = {zextr:.6f} mm")
     print(f"Zfobj = {zobjt_extr*1000:6f} \u00B5m")

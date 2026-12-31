@@ -2,7 +2,7 @@ import numpy as np
 import cv2
 import os
 from modules.utils.processUtils import save_json, load_json, fiber_output_root
-from modules.utils.layout import ROI_DIR
+from modules.utils.layout import ROI_DIR, make_paths
 
 ########################################################################################################################################################################
 ## ROI related function: choose standart and apply to a hologram                                                                                                      ##
@@ -105,15 +105,16 @@ def select_roi_opencv(image, scale=0.3, initial_coords=None):
         
         return new_rmin, new_rmin + orig_h, new_cmin, new_cmin + orig_w
 
-# loads the specific fiber intensity and then allows for choosing the ROI standart
+# Carrega a intensidade da amostra selecionada e permite escolher o ROI padrão.
 def chooseStandartROI(fiber_name):
-    # load the intensity to choose the roi
-    filepath = os.path.join(ROI_DIR, "intensity", f"{fiber_name}_intensity.npy")
+    # Carregar a intensidade para selecionar o ROI
+    paths = make_paths(fiber_name)
+    filepath = os.path.join(ROI_DIR, "intensity", paths.intensity_filename)
     intensity = np.load(filepath)
 
     rmin, rmax, cmin, cmax = select_roi_opencv(intensity, scale=0.3)    
     if rmin is None:
-        print("Seleção de ROI cancelada.")
+        print("ROI selection cancelled.")
         return
   
     #salvar os limites do recorte para aplicar o mesmo na compressão
@@ -141,7 +142,7 @@ def applyStandartROI(intensity=None, intensity_path=None):
 
     rmin, rmax, cmin, cmax = select_roi_opencv(intensity, 0.3, initial_coords=initial_coords)
     if rmin is None:
-        print("Seleção de ROI cancelada.")
+        print("ROI selection cancelled.")
         return None
 
     return rmin, rmax, cmin, cmax

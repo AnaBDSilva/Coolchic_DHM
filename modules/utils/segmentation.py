@@ -4,7 +4,7 @@ import cv2, json, os
 
 
 ########################################################################################################################################################################
-## Segmentation                                                                                                                                                       ##
+## Segmentação                                                                                                                                                        ##
 ########################################################################################################################################################################
 
 def fit_plane(x, y, z):
@@ -81,7 +81,7 @@ def _draw_freehand_cv2(resized_gray, window_name="Freehand GrabCut (Drag mouse, 
         elif event == cv2.EVENT_LBUTTONUP:
             drawing = False
             if len(points) > 2:
-                # Close the loop and tint the selected interior green
+                # Fechar o contorno e colorir de verde a região interior selecionada
                 cv2.line(display, points[-1], points[0], (0, 255, 0), 2)
                 overlay = display.copy()
                 cv2.fillPoly(overlay, [np.array(points, dtype=np.int32)], (0, 255, 0))
@@ -94,18 +94,18 @@ def _draw_freehand_cv2(resized_gray, window_name="Freehand GrabCut (Drag mouse, 
         cv2.imshow(window_name, display)
         key = cv2.waitKey(16) & 0xFF
 
-        if key in (13, 32):  # Enter or Space -> confirm
+        if key in (13, 32):  # Enter ou Espaço -> confirmar
             if len(points) > 2:
                 break
-        elif key == ord('r'):  # 'r' -> reset drawing
+        elif key == ord('r'):  # 'r' -> reiniciar o desenho
             points = []
             display = base_bgr.copy()
-        elif key == 27:  # Esc -> cancel
+        elif key == 27:  # Esc -> cancelar
             points = []
             break
 
     cv2.destroyWindow(window_name)
-    cv2.waitKey(1)  # Flushes window close event on Linux/GTK/Qt
+    cv2.waitKey(1)      # Processa o evento de fecho da janela em Linux/GTK/Qt
     return points
 
 
@@ -114,14 +114,14 @@ def _draw_freehand_cv2(resized_gray, window_name="Freehand GrabCut (Drag mouse, 
 def _roi_polygon(resized_img):
     pts = _draw_freehand_cv2(resized_img)
     if len(pts) < 3:
-        raise ValueError("Seleção cancelada ou inválida (menos de 3 pontos).")
+        raise ValueError("Selection cancelled or invalid (fewer than 3 points).")
     return np.array(pts, dtype=np.float64)
 
 def _roi_rect(resized_img):
     x, y, w, h = cv2.selectROI("GrabCut ROI", resized_img, showCrosshair=True)
     cv2.destroyAllWindows()
     if w == 0 or h == 0:
-        raise ValueError("Seleção cancelada ou inválida.")
+        raise ValueError("Selection cancelled or invalid.")
     # rect -> polígono de 4 cantos
     return np.array([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], dtype=np.float64)
 
@@ -163,7 +163,7 @@ def roi_to_grabcut_mask(shape_hw, pts):
     mask = np.full(shape_hw, cv2.GC_BGD, dtype=np.uint8)
     cv2.fillPoly(mask, [pts], cv2.GC_PR_FGD)
     if not (mask == cv2.GC_BGD).any() or not (mask == cv2.GC_PR_FGD).any():
-        raise ValueError("A máscara desenhada tem de ter área interior e exterior.")
+        raise ValueError("The drawn mask must have both an interior and an exterior area.")
     return mask
 
 def run_grabcut(img_norm, mask, iters=5):
@@ -194,11 +194,11 @@ def segment_fiber_grabcut_seeds(image, shape="rect", scale=0.3):
     img = cv2.normalize(image, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     mask = np.full(img.shape, cv2.GC_PR_BGD, dtype=np.uint8)
 
-    print("Seleciona região da fibra / Select fiber region")
+    print("Select the fiber region.")
     pts_fg = select_roi(img, shape, scale)
     cv2.fillPoly(mask, [pts_fg], cv2.GC_FGD)
 
-    print("Seleciona região de fundo / Select background region")
+    print("Select the background region.")
     pts_bg = select_roi(img, shape, scale)
     cv2.fillPoly(mask, [pts_bg], cv2.GC_BGD)
 

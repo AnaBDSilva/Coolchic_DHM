@@ -34,21 +34,21 @@ def wrap(mt):
 
     return res
 
-#shortest circular difference
+# Diferença circular mínima
 #devolve a diferença mais pequena quando circular
 def scd(mt1, mt2):
     res = wrap(mt1 - mt2)
 
     return res
 
-#circular mean square error
+# Erro quadrático médio circular
 def cmse(mt1, mt2):
     sq = np.square(scd(mt1, mt2))
     res = np.mean(sq)
 
     return res
 
-#circular psnr
+# PSNR circular
 def cpsnr(mt1, mt2, bits):
     if bits == 8:
         max = 255
@@ -176,7 +176,7 @@ def get_metric_fiber(fiber_name, outputFilename, isPhaseWrapped, metric='psnr'):
         elif metric == 'ssim':
             val = pda_ssim(phase_rf, phase_cp, isPhaseWrapped)
         else:
-            raise ValueError(f"metric desconhecido: {metric}")
+            raise ValueError(f"Unknown metric: {metric}")
         
         pathSplit = re.split(r"[_.]+", l_dir)
         print(pathSplit)
@@ -209,7 +209,7 @@ def getAllFibersPhaseMetric(allFibers, isPhaseWrapped, metric='psnr'):
     if dfs_list:
         df_total = pd.concat(dfs_list, ignore_index=True)
     else:
-        print("Nenhum dado encontrado para gerar o gráfico.")
+        print("No data found to generate the plot.")
         return 
 
     df_meanTotal = df_total.groupby('lmbda').mean().reset_index()
@@ -239,7 +239,7 @@ def applyCorrelationMetrics(base_dir=None, output_dir=None):
         dfs_val = [df for df in [df_complex, df_wrapped, df_unwrapped] if df is not None]
         
         if len(dfs_val) < 2:
-            print("Não há dados suficientes para cruzar métricas. Verifique os ficheiros JSON.")
+            print("Not enough data to compare metrics. Check the JSON files.")
             continue
             
         #alinhar pelo valor lambda

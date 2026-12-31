@@ -8,7 +8,7 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 ########################################################################################################################################################################
-## Pre-processing                                                                                                                                                     ##
+## Pré-processamento                                                                                                                                                  ##
 ########################################################################################################################################################################
 
 def calc_zobj(zi, t, M, Mag):
@@ -47,11 +47,11 @@ def Rect_Window(Nx, Ny, eta, w):
     window : 2D numpy array
     """
 
-    # Equivalent of MATLAB linspace(-1,1,N)
+    # Equivalente a linspace(-1,1,N) do MATLAB
     x = np.linspace(-1, 1, Nx)
     y = np.linspace(-1, 1, Ny)
 
-    # MATLAB meshgrid(x,y) -> NumPy default indexing='xy' matches it
+    # A indexação predefinida='xy' do NumPy corresponde a meshgrid(x,y) do MATLAB
     X, Y = np.meshgrid(x, y)
 
     # Masks
@@ -60,17 +60,17 @@ def Rect_Window(Nx, Ny, eta, w):
     mask3 = np.abs(Y / (w + eta)) > 1
     mask4 = np.abs(Y / eta) < 1
 
-    # Window along X
+    # Janela ao longo de X
     window1 = np.cos((np.pi / (2 * w)) * (np.abs(X) - eta))
     window1[mask2] = 1
     window1[mask1] = 0
 
-    # Window along Y
+    # Janela ao longo de Y
     window2 = np.cos((np.pi / (2 * w)) * (np.abs(Y) - eta))
     window2[mask4] = 1
     window2[mask3] = 0
 
-    # Element-wise multiplication (MATLAB: .*)
+    # Multiplicação elemento a elemento (MATLAB: .*)
     window = window1 * window2
 
     return window
@@ -87,7 +87,7 @@ def pre_process(recParams, IH):
         If True, subsample by factor 2
     """
 
-    # Cut original hologram (decimation)
+    # Recortar o holograma original (decimação)
     if recParams.decmt:
         IH = IH[::2, ::2]
 
@@ -102,13 +102,13 @@ def pre_process(recParams, IH):
     Nout2 = recParams.nout // 2
     Nin2 = Nin // 2
 
-    # Case 1: crop to smaller square
+    # Caso 1: recortar para obter um quadrado menor
     if recParams.nout <= Nin:
         print("Case 1")
         u1 = IH[M2 - Nout2 : M2 + Nout2,
                 N2 - Nout2 : N2 + Nout2]
 
-    # Case 2: crop to square then pad
+    # Caso 2: recortar para obter um quadrado e depois adicionar preenchimento
     elif recParams.nout > Nin and recParams.nout < Nmax:
         print("Case 2")
         IH = IH[M2 - Nin2 : M2 + Nin2,
@@ -118,7 +118,7 @@ def pre_process(recParams, IH):
                     ((pad, pad), (pad, pad)),
                     mode='constant')
 
-    # Case 3: pad directly
+    # Caso 3: adicionar preenchimento diretamente
     else:
         print("Case 3")
         pad_M = (recParams.nout - M) // 2
@@ -129,7 +129,7 @@ def pre_process(recParams, IH):
     return u1
 
 ########################################################################################################################################################################
-## JSON and other files operations                                                                                                                                    ##
+## Operações com JSON e outros ficheiros                                                                                                                              ##
 ########################################################################################################################################################################
 
 def save_json(path, data):
@@ -142,7 +142,7 @@ def save_json(path, data):
 def load_json(path):
     if not os.path.exists(path):
         raise FileNotFoundError(
-            f"Ficheiro {path} não encontrado. Execute o passo de referencia primeiro!"
+            f"File not found: {path}. Run the reference step first."
         )
     with open(path, 'r') as f:
         return json.load(f)

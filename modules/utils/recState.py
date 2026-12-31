@@ -16,13 +16,13 @@ class ReconstructionParams:
     BASE_PIXEL_SIZE = 2.2e-6
 
     wavelength: float
-    mtransv: float # Microscope Objective Magnification [x]
-    decmt: bool # Decimate (1/2) pixel sampling?
-    dx: float = field(init=False) # pixel pitch
-    nout: int # Hologram size
+    mtransv: float # Ampliação da objetiva do microscópio [x]
+    decmt: bool # Subamostrar os píxeis (1/2)?
+    dx: float = field(init=False) # passo entre píxeis
+    nout: int     # Tamanho do holograma
 
     def __post_init__(self):
-        # Pixel subsampling in case of color camera (false -> mono camera: Guppy Pro 503b, true -> color camera: Guppy Pro 503c)
+        # Subamostragem de píxeis para câmaras a cores (False -> câmara monocromática: Guppy Pro 503b; True -> câmara a cores: Guppy Pro 503c)
         object.__setattr__(self, "dx", 2 * self.BASE_PIXEL_SIZE if self.decmt else self.BASE_PIXEL_SIZE)
         
     def zi_to_zo(self, zi: float) -> float:
